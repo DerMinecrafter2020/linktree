@@ -425,6 +425,8 @@ body {
   transition: box-shadow var(--md-dur-short) var(--md-ease);
 }
 
+.profile-action[hidden] { display: none; }
+
 .admin-shortcut {
   position: absolute;
   top: 12px;

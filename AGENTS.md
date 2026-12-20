@@ -480,6 +480,10 @@ bleiben Deutsch. Neue Besucherseiten: `js/i18n.js` einbinden und per `sendHtml()
   `THEMES` in `public/js/theme-init.js` und in `validateTheme()` (`lib/validators.js`). Neue
   Komponenten nutzen die `--ow-*`-Tokens, damit sie in Glas/Mica/Hell passen; in hellen und
   durchscheinenden Themes per Screenshot prüfen.
+- **Liquid Glass und Windows 11** verwenden auf der festen Ebene `.aurora` je ein lokales
+  Hintergrundbild (`public/images/liquid.webp` bzw. `public/images/bloom.webp`, Token `--ow-wallpaper`).
+  Die Layouts für Profil, Player und Links in `public/css/themes.css` gelten nur für die Startseite
+  (`body.home`). Bei reduzierter Transparenz bleiben die Bedienelemente deckend.
 - **Theme-Ablauf:** `data-theme` sitzt auf `<html>`. `js/theme-init.js` (synchron im `<head>`, alle
   Seiten mit `styles.css`/`admin.css`; Admin/Login mit `data-scope="admin"`) setzt die gespeicherte
   Wahl vor dem ersten Zeichnen (`localStorage` `openweb-theme` bzw. `openweb-admin-theme`) und stellt
