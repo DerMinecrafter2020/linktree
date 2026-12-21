@@ -39,7 +39,17 @@
     } catch (e) { /* gilt dann nur fuer diese Seite */ }
   }
 
+  // Die Ortszeit des Besuchers gilt auch bei ueber Mitternacht laufendem Zeitfenster.
+  var schedule = (root.getAttribute('data-schedule') || '').split(',');
+  var scheduled = scope === 'public' && schedule.length === 4 && isTheme(schedule[0]) && isTheme(schedule[2]);
   function defaultTheme() {
+    if (scheduled) {
+      var hour = new Date().getHours();
+      var day = Number(schedule[1]);
+      var night = Number(schedule[3]);
+      var daytime = day < night ? hour >= day && hour < night : hour >= day || hour < night;
+      return daytime ? schedule[0] : schedule[2];
+    }
     var d = root.getAttribute('data-default-theme');
     return isTheme(d) ? d : 'dark';
   }
@@ -69,7 +79,8 @@
   // Waehlen + speichern; mit weichem Uebergang, wo der Browser View Transitions kann
   function choose(id) {
     var theme = isTheme(id) ? id : 'dark';
-    if (scope === 'public' && theme === defaultTheme()) write('');
+    if (scheduled && id === 'auto') { theme = defaultTheme(); write(''); }
+    else if (!scheduled && scope === 'public' && theme === defaultTheme()) write('');
     else write(theme);
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (document.startViewTransition && !reduce) {
@@ -82,7 +93,20 @@
 
   var stored = read();
   if (visitorChoiceAllowed() && isTheme(stored)) apply(stored);
-  else if (scope === 'public' && !root.hasAttribute('data-theme')) apply(defaultTheme());
+  else if (scope === 'public') apply(defaultTheme());
+
+  function followsSchedule() {
+    return scheduled && (!visitorChoiceAllowed() || !isTheme(read()));
+  }
+  function checkTime() {
+    if (document.hidden || !followsSchedule() || current() === defaultTheme()) return;
+    apply(defaultTheme());
+    document.getElementById('theme-picker')?.dispatchEvent(new Event('schedulechange'));
+  }
+  if (scheduled) {
+    setInterval(checkTime, 30000);
+    document.addEventListener('visibilitychange', checkTime);
+  }
 
   // theme-color nach dem Laden der Styles nachziehen
   document.addEventListener('DOMContentLoaded', function () { apply(current()); });
@@ -94,6 +118,8 @@
     defaultTheme: defaultTheme,
     choose: choose,
     apply: apply,
+    scheduled: scheduled,
+    followsSchedule: followsSchedule,
     visitorChoiceAllowed: visitorChoiceAllowed
   };
 })();

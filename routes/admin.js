@@ -29,9 +29,15 @@ function generateApiKey() {
   return require('crypto').randomBytes(32).toString('hex');
 }
 
+function tilePhoto(input) {
+  const data = v.validateAvatarUrl(input);
+  return data && data.length <= 180000 && /^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(data) ? data : null;
+}
+
 const router = express.Router();
 
 router.use(requireAdminSession);
+router.use(require('./features'));
 
 router.param('id', (req, res, next, id) => {
   if (!/^\d+$/.test(id) && !/^[0-9a-fA-F-]{36}$/.test(id)) {
@@ -150,6 +156,7 @@ router.post('/profile', async (req, res, next) => {
       ON CONFLICT (id) DO UPDATE SET ${updates.join(', ')}
     `, values);
 
+    require('../lib/site-features').invalidateMusicState();
     await audit.log(req, 'profile_update', 'profile', 1);
     const { rows } = await db.query('SELECT * FROM profile WHERE id = 1 LIMIT 1');
     res.json({ ok: true, data: rows[0] });
@@ -167,9 +174,10 @@ router.get('/links', async (req, res, next) => {
         l.password_hash IS NOT NULL AS is_password_protected
       FROM links l
       LEFT JOIN link_categories c ON c.id = l.category_id
+      WHERE l.deleted_at IS NULL
       ORDER BY c.position ASC NULLS FIRST, c.name ASC, l.position ASC, l.created_at ASC
     `);
-    const safe = rows.map(r => ({ ...r, password_hash: undefined, icon_resolved: icons.resolveIcon(r) }));
+    const safe = rows.map(r => ({ ...r, tile_photo: undefined, has_photo: Boolean(r.tile_photo), password_hash: undefined, icon_resolved: icons.resolveIcon(r) }));
     res.json({ ok: true, data: safe });
   } catch (err) {
     next(err);
@@ -272,6 +280,7 @@ router.get('/stats/links', async (req, res, next) => {
         COUNT(DISTINCT lc.ip_hash)::int AS unique_visitors
       FROM links l
       LEFT JOIN link_clicks lc ON lc.link_id = l.id AND lc.clicked_at >= $1
+      WHERE l.deleted_at IS NULL
       GROUP BY l.id
       ORDER BY clicks DESC, l.position ASC
     `, [since]);
@@ -409,7 +418,12 @@ router.patch('/link-categories/:id', async (req, res, next) => {
 
 router.delete('/link-categories/:id', async (req, res, next) => {
   try {
-    const result = await db.query('DELETE FROM link_categories WHERE id = $1', [req.params.id]);
+    const result = await db.transaction(async client => {
+      await client.query(`INSERT INTO category_trash (id, name, position, link_ids)
+        SELECT c.id, c.name, c.position, ARRAY(SELECT id FROM links WHERE category_id = c.id)
+        FROM link_categories c WHERE c.id = $1 FOR UPDATE`, [req.params.id]);
+      return client.query('DELETE FROM link_categories WHERE id = $1', [req.params.id]);
+    });
     if (result.rowCount === 0) return res.status(404).json({ ok: false, error: 'Kategorie nicht gefunden' });
     res.json({ ok: true });
   } catch (err) {
@@ -427,6 +441,8 @@ router.post('/links', async (req, res, next) => {
     const isActive = req.body.is_active !== false;
     const openNew = req.body.open_new !== false;
     const adminOnly = req.body.admin_only === true;
+    const photo = tilePhoto(req.body.tile_photo);
+    if (req.body.tile_photo && !photo) return res.status(400).json({ ok: false, error: 'Ungültiges Kachelbild.' });
     const metaDescription = v.safeText(req.body.meta_description, 280);
     const adminNote = v.safeText(req.body.admin_note, 280);
     const slug = v.safeSlug(req.body.slug);
@@ -449,15 +465,16 @@ router.post('/links', async (req, res, next) => {
         title, subtitle, url, display_url, icon, position, is_active, open_new,
         meta_description, admin_note, slug, category_id,
         visible_from, visible_until, visible_weekdays,
-        password_hash, expires_at, admin_only
+        password_hash, expires_at, admin_only, tile_photo
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
       RETURNING *
-    `, [title, subtitle, url, displayUrl, icon, position, isActive, openNew, metaDescription, adminNote, slug, categoryId, visibleFrom, visibleUntil, visibleWeekdays, linkPassword, expiresAt, adminOnly]);
+    `, [title, subtitle, url, displayUrl, icon, position, isActive, openNew, metaDescription, adminNote, slug, categoryId, visibleFrom, visibleUntil, visibleWeekdays, linkPassword, expiresAt, adminOnly, photo]);
 
     await audit.log(req, 'create', 'link', rows[0].id, { title });
-    res.json({ ok: true, data: rows[0] });
+    res.json({ ok: true, data: { ...rows[0], password_hash: undefined, tile_photo: undefined } });
   } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ ok: false, error: 'Dieser Kurzlink wird bereits verwendet. Prüfe auch den Papierkorb.' });
     next(err);
   }
 });
@@ -488,6 +505,12 @@ router.patch('/links/:id', async (req, res, next) => {
     if (req.body.display_url !== undefined) {
       updates.push(`display_url = $${idx++}`);
       values.push(v.safeText(req.body.display_url, 120));
+    }
+    if (req.body.tile_photo !== undefined) {
+      const photo = tilePhoto(req.body.tile_photo);
+      if (req.body.tile_photo !== null && !photo) return res.status(400).json({ ok: false, error: 'Ungültiges Kachelbild.' });
+      updates.push(`tile_photo = $${idx++}`);
+      values.push(photo);
     }
     if (req.body.icon !== undefined) {
       updates.push(`icon = $${idx++}`);
@@ -550,7 +573,7 @@ router.patch('/links/:id', async (req, res, next) => {
 
     values.push(id);
     const { rows } = await db.query(
-      `UPDATE links SET ${updates.join(', ')} WHERE id = $${idx} RETURNING *`,
+      `UPDATE links SET ${updates.join(', ')} WHERE id = $${idx} AND deleted_at IS NULL RETURNING *`,
       values
     );
 
@@ -558,9 +581,11 @@ router.patch('/links/:id', async (req, res, next) => {
       return res.status(404).json({ ok: false, error: 'Link nicht gefunden' });
     }
 
+    if (req.body.url !== undefined) await db.query('DELETE FROM link_health WHERE link_id = $1', [id]);
     await audit.log(req, 'update', 'link', id, { changed: Object.keys(req.body) });
-    res.json({ ok: true, data: rows[0] });
+    res.json({ ok: true, data: { ...rows[0], password_hash: undefined, tile_photo: undefined } });
   } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ ok: false, error: 'Dieser Kurzlink wird bereits verwendet. Prüfe auch den Papierkorb.' });
     next(err);
   }
 });
@@ -568,7 +593,7 @@ router.patch('/links/:id', async (req, res, next) => {
 router.delete('/links/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
-    const result = await db.query('DELETE FROM links WHERE id = $1', [id]);
+    const result = await db.query('UPDATE links SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL', [id]);
     if (result.rowCount === 0) {
       return res.status(404).json({ ok: false, error: 'Link nicht gefunden' });
     }
@@ -633,6 +658,7 @@ router.post('/settings', async (req, res, next) => {
         discord_webhook_template = EXCLUDED.discord_webhook_template,
         updated_at = NOW()
     `, [adminEnabled, discordEnabled, discordUrl, discordTemplate]);
+    require('../lib/discord').settingsChanged();
 
     const { rows } = await db.query('SELECT id, admin_enabled, discord_webhook_enabled, discord_webhook_url, discord_webhook_template FROM admin_settings WHERE id = 1 LIMIT 1');
     res.json({ ok: true, data: rows[0] });
@@ -1525,7 +1551,7 @@ router.post('/settings/musicassistant/test', async (req, res) => {
 
 router.get('/links/:id/check', async (req, res, next) => {
   try {
-    const { rows } = await db.query('SELECT url FROM links WHERE id = $1 LIMIT 1', [req.params.id]);
+    const { rows } = await db.query('SELECT url FROM links WHERE id = $1 AND deleted_at IS NULL LIMIT 1', [req.params.id]);
     if (!rows.length) return res.status(404).json({ ok: false, error: 'Link nicht gefunden' });
     const url = rows[0].url;
     const start = Date.now();
@@ -1555,7 +1581,7 @@ router.get('/export', async (req, res, next) => {
   try {
     const [profileRes, linksRes, categoriesRes, settingsRes] = await Promise.all([
       db.query('SELECT * FROM profile WHERE id = 1 LIMIT 1'),
-      db.query('SELECT * FROM links ORDER BY position ASC'),
+      db.query('SELECT * FROM links WHERE deleted_at IS NULL ORDER BY position ASC'),
       db.query('SELECT * FROM link_categories ORDER BY position ASC'),
       db.query('SELECT * FROM admin_settings WHERE id = 1 LIMIT 1'),
     ]);
@@ -1613,17 +1639,22 @@ router.post('/import', async (req, res, next) => {
       }
 
       if (Array.isArray(data.link_categories) && data.link_categories.length > 0) {
-        await client.query('DELETE FROM link_categories');
+        // Nur die importierten Kategorien aus dem Papierkorb nehmen. Bestehende
+        // IDs behalten, damit auch geloeschte Links ihre Zuordnung behalten.
+        const categoryIds = data.link_categories.map(c => c.id);
+        await client.query('DELETE FROM category_trash WHERE id = ANY($1::uuid[])', [categoryIds]);
+        await client.query('DELETE FROM link_categories WHERE id <> ALL($1::uuid[])', [categoryIds]);
         for (let i = 0; i < data.link_categories.length; i++) {
           const c = data.link_categories[i];
           await client.query(`
             INSERT INTO link_categories (id, name, position) VALUES ($1, $2, $3)
+            ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, position = EXCLUDED.position
           `, [c.id, v.safeText(c.name, 80), i]);
         }
       }
 
       if (Array.isArray(data.links) && data.links.length > 0) {
-        await client.query('DELETE FROM links');
+        await client.query('DELETE FROM links WHERE deleted_at IS NULL');
         for (let i = 0; i < data.links.length; i++) {
           const l = data.links[i];
           const url = v.safeUrl(l.url);
@@ -1634,13 +1665,21 @@ router.post('/import', async (req, res, next) => {
           const hadProtection = typeof l.password_hash === 'string' && l.password_hash !== '';
           const passwordHash = hadProtection && BCRYPT_HASH_RE.test(l.password_hash) ? l.password_hash : null;
           if (hadProtection && !passwordHash) protectionLost += 1;
+          // Ein erneut importierter Link im Papierkorb besitzt seinen Kurzlink
+          // noch. Dieselbe UUID reaktivieren und die Klickhistorie behalten.
+          const linkId = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(l.id) ? l.id : crypto.randomUUID();
           await client.query(`
             INSERT INTO links (
               title, subtitle, url, display_url, icon, position, is_active, open_new,
               meta_description, admin_note, slug, category_id,
-              visible_from, visible_until, visible_weekdays, password_hash, expires_at, admin_only
+              visible_from, visible_until, visible_weekdays, password_hash, expires_at, admin_only, tile_photo, id
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+            ON CONFLICT (id) DO UPDATE SET
+              title = $1, subtitle = $2, url = $3, display_url = $4, icon = $5, position = $6,
+              is_active = $7, open_new = $8, meta_description = $9, admin_note = $10, slug = $11,
+              category_id = $12, visible_from = $13, visible_until = $14, visible_weekdays = $15,
+              password_hash = $16, expires_at = $17, admin_only = $18, tile_photo = $19, deleted_at = NULL
           `, [
             v.safeText(l.title, 80),
             v.safeText(l.subtitle, 120),
@@ -1660,6 +1699,8 @@ router.post('/import', async (req, res, next) => {
             passwordHash,
             v.safeDate(l.expires_at),
             l.admin_only === true,
+            tilePhoto(l.tile_photo),
+            linkId,
           ]);
         }
       }
@@ -1668,6 +1709,7 @@ router.post('/import', async (req, res, next) => {
     await audit.log(req, 'import', 'links', null, { imported: data.links?.length, categories: data.link_categories?.length, deactivated: protectionLost });
     res.json({ ok: true, data: { deactivated_unprotected: protectionLost } });
   } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ ok: false, error: 'Ein Kurzlink ist bereits belegt. Prüfe den Import und den Papierkorb.' });
     next(err);
   }
 });

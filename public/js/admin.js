@@ -582,10 +582,11 @@
           window.showQRDialog(url, state.links[idx].title);
         }
         else if (btn.dataset.act === 'del') {
-          if (!confirm(`„${state.links[idx].title}" wirklich löschen?`)) return;
+          if (!confirm(`„${state.links[idx].title}“ in den Papierkorb verschieben?`)) return;
           await window.api.deleteLink(id);
           await reloadLinks();
-          toast('🗑️ Gelöscht');
+          window.OpenWebAdminFeatures.refreshTrash();
+          toast('In den Papierkorb verschoben');
         } else if (btn.dataset.act === 'up' && idx > 0) await moveLink(idx, idx - 1);
         else if (btn.dataset.act === 'down' && idx < state.links.length - 1) await moveLink(idx, idx + 1);
       } catch (err) { toast('Fehler: ' + err.message, true); }
@@ -760,6 +761,7 @@
     form.reset();
     $('#link-dialog-title').textContent = link ? 'Link bearbeiten' : 'Neuer Link';
     populateCategorySelect(form.category_id);
+    $('#tile-photo-removal').hidden = !link?.has_photo;
     if (link) {
       form.title.value = link.title || '';
       form.subtitle.value = link.subtitle || '';
@@ -864,6 +866,9 @@
       };
       if (!data.title || !data.url) { toast('Titel und URL sind Pflicht', true); return; }
       try {
+        const file = form.tile_file.files[0];
+        if (file) data.tile_photo = await window.OpenWebAdminFeatures.resize(file, 800, 180000);
+        else if (form.tile_clear.checked) data.tile_photo = null;
         if (form.dataset.id) { await window.api.updateLink(form.dataset.id, data); toast('✅ Gespeichert'); }
         else { await window.api.createLink({ ...data, position: state.links.length }); toast('✅ Hinzugefügt'); }
         closeLinkDialog();
@@ -919,12 +924,14 @@
       try {
         await window.api.deleteLinkCategory(id);
         await render();
-        toast('🗑️ Kategorie gelöscht');
+        await reloadLinks();
+        toast('Kategorie in den Papierkorb verschoben');
       } catch (err) { toast('Fehler: ' + err.message, true); }
     });
 
     // Erstrendering verzoegern, bis state geladen ist
     setTimeout(render, 0);
+    document.addEventListener('openweb:category-restored', render);
   }
 
   function bindStats() {
@@ -5045,6 +5052,7 @@
     bindOgPreview();
     bindBotguard();
     bindMonitor();
+    window.OpenWebAdminFeatures.bind({ onTabShown, toast, reloadLinks });
     bindWhatsNew();
     bindUpdateNotice();
 

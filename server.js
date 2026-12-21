@@ -492,9 +492,12 @@ async function finalizeApp() {
     // Standard-Design aus dem Admin direkt setzen (kein Aufblitzen); js/theme-init.js
     // uebernimmt danach eine gespeicherte Besucher-Wahl, sofern erlaubt.
     // validateTheme liefert nur Werte aus einer festen Liste -> sicher im Attribut.
-    function withThemeAttrs(html, profile) {
+    function withThemeAttrs(html, profile, options) {
       const defaultTheme = validateTheme(profile?.theme);
+      const schedule = options?.auto_theme ? [validateTheme(options.day_theme), Number(options.day_start),
+        validateTheme(options.night_theme), Number(options.night_start)].join(',') : '';
       const themeAttrs = ` data-default-theme="${defaultTheme}"`
+        + (schedule ? ` data-schedule="${schedule}"` : '')
         + (defaultTheme !== 'dark' ? ` data-theme="${defaultTheme}"` : '')
         + (profile?.allow_visitor_theme === false ? ' data-visitor-theme="0"' : '');
       return html.replace(/<html lang="de">/, () => `<html lang="de"${themeAttrs}>`);
@@ -549,7 +552,6 @@ async function finalizeApp() {
         const maintenance = await maintenanceMode.getActive();
         if (maintenance && !isAdmin) return await sendMaintenance(res, maintenance, maintenance.http_status);
 
-        const { getNowPlaying } = require('./lib/navidrome');
         const profileRes = await db.query('SELECT * FROM profile WHERE id = 1 LIMIT 1');
         const profile = profileRes.rows[0] || { name: '@corneliusahner', handle: 'Cornelius Ahner', is_public: true };
 
@@ -565,7 +567,8 @@ async function finalizeApp() {
 
         let html = indexHtmlTemplate.replace('__CURRENT_YEAR__', () => String(new Date().getFullYear()));
 
-        html = withThemeAttrs(html, profile);
+        const options = await require('./lib/site-features').getOptions();
+        html = withThemeAttrs(html, profile, options);
         html = html.replace(/(<meta name="robots"[^>]*?>)?/i, '<meta name="robots" content="index, follow" />');
 
         // Admin bei aktivem Wartungsmodus: Hinweis-Banner (Texte ueber js/i18n.js)
@@ -584,7 +587,7 @@ async function finalizeApp() {
         // Link-Vorschau (Open Graph / Twitter Card, Titel, Beschreibung, Embed-Farbe): lib/og.js
         const ogSettings = await og.getSettings().catch(() => null);
         let nowPlaying = '';
-        if (ogSettings?.show_now_playing !== false && og.isCrawler(req.get('user-agent'))) {
+        if (!require('./lib/site-features').isPrivate(options) && ogSettings?.show_now_playing !== false && og.isCrawler(req.get('user-agent'))) {
           nowPlaying = await og.nowPlayingLine();
         }
         const meta = og.applyMetaTags(html, { profile, absUrl, settings: ogSettings, nowPlaying, theme: validateTheme(profile.theme) });
@@ -682,15 +685,18 @@ async function finalizeApp() {
         if (track && track.playing && !track.paused) {
           const trackKey = track.id || (track.title + track.artist);
           if (trackKey !== lastRecordedTrack) {
-            lastRecordedTrack = trackKey;
             const tId = track.id ? String(track.id).substring(0, 255) : null;
             const tTitle = (track.title || 'Unbekannt').substring(0, 255);
             const tArtist = (track.artist || '').substring(0, 255);
             const tAlbum = (track.album || '').substring(0, 255);
             await db.query(
-              'INSERT INTO music_history (track_id, title, artist, album, source) VALUES ($1, $2, $3, $4, $5)',
+              `INSERT INTO music_history (track_id, title, artist, album, source)
+               SELECT $1, $2, $3, $4, $5 FROM site_features WHERE id = 1
+               AND CASE WHEN options->>'private_until' = 'forever' THEN false
+                 ELSE COALESCE((options->>'private_until')::timestamptz <= NOW(), true) END`,
               [tId, tTitle, tArtist, tAlbum, track.source || null]
             );
+            lastRecordedTrack = trackKey;
           }
         } else if (!track || !track.playing) {
           lastRecordedTrack = null;
@@ -722,6 +728,7 @@ async function finalizeApp() {
     // Discord Webhook initialisieren
     const { initDiscordWebhook } = require('./lib/discord');
     initDiscordWebhook();
+    require('./lib/link-monitor').start();
 
     // Namensliste der Dashboard Icons im Hintergrund laden (Icon-Erkennung fuer Links)
     require('./lib/icons').ensureLoaded();

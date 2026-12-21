@@ -17,6 +17,7 @@ const { visibilityColumns, getNowInBerlin, isLinkVisible, isProfileHiddenFor, is
 const webauthnRp = require('../lib/webauthn-rp');
 
 const router = express.Router();
+const features = require('../lib/site-features');
 
 router.param('id', (req, res, next, id) => {
   if (!/^\d+$/.test(id) && !/^[0-9a-fA-F-]{36}$/.test(id) && !/^[a-z0-9-]+$/.test(id)) {
@@ -197,7 +198,7 @@ function regenerateSession(req, data) {
 async function requirePublicProfile(req, res, next) {
   try {
     if (await isProfileHiddenFor(req)) {
-      return res.status(403).json({ ok: false, error: 'Dieses Profil ist nicht oeffentlich' });
+      return res.status(403).json({ ok: false, error: i18n.t(req, 'profile.hidden') });
     }
     next();
   } catch (err) {
@@ -218,10 +219,60 @@ router.get('/profile', requirePublicProfile, async (req, res, next) => {
       player_progress_style: 'time',
     };
     // Kontakt-Knopf nur anzeigen, wenn Formular aktiv und SMTP eingerichtet ist
-    res.json({ ok: true, data: { ...profile, contact_enabled: await contact.isAvailable() } });
+    const options = await features.getOptions();
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ ok: true, data: { ...profile, features: features.publicOptions(options), contact_enabled: await contact.isAvailable() } });
   } catch (err) {
     next(err);
   }
+});
+
+// Nur das aktive WebP ausliefern, keine Bilddaten in den regulaeren Profilantworten.
+router.get('/profile/wallpaper', requirePublicProfile, async (req, res, next) => {
+  try {
+    const { rows } = await db.query('SELECT wallpaper FROM site_features WHERE id = 1');
+    const image = rows[0]?.wallpaper;
+    if (!image) return res.status(404).end();
+    res.set('Cache-Control', 'private, no-cache').type('image/webp').send(image);
+  } catch (err) { next(err); }
+});
+
+// Der Verlauf wird erst beim Aufklappen geladen, ohne technische IDs oder interne URLs.
+router.get('/music/recent', requirePublicProfile, async (req, res, next) => {
+  try {
+    const options = await features.getOptions();
+    res.set('Cache-Control', 'private, no-store');
+    if (!options.public_history || features.isPrivate(options)) return res.json({ ok: true, data: [] });
+    const track = await require('../lib/nowplaying').getActiveTrack();
+    const data = track.music_hidden ? [] : await features.recentTracks(track);
+    res.json({ ok: true, data: await features.musicHidden(req) ? [] : data });
+  } catch (err) { next(err); }
+});
+
+const wishLimit = require('express-rate-limit')({
+  windowMs: 3600000, limit: 5, standardHeaders: true, legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ ok: false, error: i18n.t(req, 'wish.limit') }),
+});
+
+// Anonyme Vorschlaege landen ausschliesslich in der Moderation. Keine Wiedergabe starten.
+router.post('/music/requests', requirePublicProfile, wishLimit, async (req, res, next) => {
+  try {
+    const title = v.safeText(req.body?.title, 121);
+    const artist = v.safeText(req.body?.artist, 101);
+    if (!title || title.length > 120 || artist.length > 100 || req.body?.website) {
+      return res.status(400).json({ ok: false, error: i18n.t(req, 'wish.invalid') });
+    }
+    const result = await db.transaction(async client => {
+      const options = await features.getOptions(client, true);
+      if (!options.requests || features.isPrivate(options)) return 'off';
+      const { rows } = await client.query(`SELECT count(*)::int AS pending FROM song_requests WHERE state = 'pending'`);
+      if (rows[0].pending >= 100) return 'limit';
+      await client.query('INSERT INTO song_requests (title, artist) VALUES ($1, $2)', [title, artist]);
+      return 'ok';
+    });
+    if (result !== 'ok') return res.status(result === 'limit' ? 429 : 403).json({ ok: false, error: i18n.t(req, 'wish.' + result) });
+    res.status(201).json({ ok: true, data: { received: true } });
+  } catch (err) { next(err); }
 });
 
 // ---------- Kontaktformular ----------
@@ -301,12 +352,26 @@ router.get('/links/categories', requirePublicProfile, async (req, res, next) => 
   } catch (err) { next(err); }
 });
 
+// Foto-Kacheln nur unter denselben Sichtbarkeitsregeln wie der Link selbst ausliefern.
+router.get('/links/:id/photo', requirePublicProfile, async (req, res, next) => {
+  try {
+    if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(req.params.id)) return res.status(404).end();
+    const { rows } = await db.query(`SELECT tile_photo, ${visibilityColumns()} FROM links
+      WHERE id = $1 AND password_hash IS NULL`, [req.params.id]);
+    const link = rows[0];
+    if (!link?.tile_photo || !isLinkVisible(link, undefined, { isAdmin: isAdminRequest(req) }) ||
+        !(await features.getOptions()).bento) return res.status(404).end();
+    res.set('Cache-Control', 'private, no-store').type('image/webp').send(Buffer.from(link.tile_photo.split(',')[1], 'base64'));
+  } catch (err) { next(err); }
+});
+
 router.get('/links', requirePublicProfile, async (req, res, next) => {
   try {
     const { rows } = await db.query(`
       SELECT l.id, l.title, l.subtitle, l.url, l.display_url, l.icon, l.position,
              l.open_new, l.meta_description, l.slug, ${visibilityColumns('l')},
              l.category_id, c.name AS category_name, c.position AS category_position,
+             l.tile_photo IS NOT NULL AND l.password_hash IS NULL AS has_photo,
              l.password_hash IS NOT NULL AS is_password_protected
       FROM links l
       LEFT JOIN link_categories c ON c.id = l.category_id

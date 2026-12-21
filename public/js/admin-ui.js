@@ -24,7 +24,7 @@
     settings: 'Status, Benachrichtigungen, Sicherheit und Rechtliches',
     data: 'Kategorien, Backups, Import und Export',
     audit: 'Protokoll der Admin-Aktionen',
-    monitor: 'Ressourcen der letzten Stunde'
+    monitor: 'Integrationen, Discord, Links und Systemressourcen'
   };
   // Symbole der Kennzahl-Kacheln (Beschriftung -> Symbol aus dem Sprite in admin.html)
   var TILE_ICONS = {

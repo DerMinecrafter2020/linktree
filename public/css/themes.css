@@ -609,6 +609,35 @@
   }
 }
 
+/* Profiloptionen mit designspezifischen Kontrastwerten. */
+:root[data-theme="light"] {
+  --ow-album-lightness: 29%;
+  --ow-season-snow: var(--md-inverse-primary);
+}
+:root[data-theme="win11"] .home .profile-status {
+  grid-column: 2;
+  justify-self: start;
+}
+@media (max-width: 620px) {
+  :root[data-theme="win11"] .home .profile-status { grid-column: 1 / -1; }
+}
+:root[data-theme="glass"] .home :is(.music-actions .btn, #recent-panel, .profile-status) {
+  -webkit-backdrop-filter: var(--ow-card-backdrop);
+  backdrop-filter: var(--ow-card-backdrop);
+}
+:root[data-theme="glass"] .home .aurora.user-wallpaper::after { display: none; }
+:root[data-theme="glass"] .home .aurora.user-wallpaper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--ow-theme-color) 35% 65%, transparent);
+  opacity: 0.62;
+}
+@media (max-width: 680px) {
+  :root[data-theme="glass"] .home .aurora.user-wallpaper::before { background: var(--ow-theme-color); }
+}
+.theme-swatch[data-swatch="auto"] { background: linear-gradient(135deg, var(--md-primary) 50%, var(--md-surface) 50%); }
+
 /* ---------- Vorschau-Farbfelder im Design-Waehler ---------- */
 .theme-swatch { background: linear-gradient(135deg, #d0bcff 0 50%, #1d1b20 50% 100%); }
 .theme-swatch[data-swatch="midnight"] { background: linear-gradient(135deg, #9ecaff 0 50%, #191c20 50% 100%); }

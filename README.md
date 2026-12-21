@@ -34,6 +34,23 @@ OpenWeb ist eine responsive Link-in-Bio-Seite mit Admin-Panel, Statistiken und M
 - TOTP- und WebAuthn-Verwaltung, Audit-Log, Benachrichtigungen und JSON-Backups.
 - Verschlüsselungsschlüssel-Backup als separat passwortgeschützte Datei; Wiederherstellung im Admin-Panel oder offline.
 
+### Neue Funktionen in OpenWeb 4.1
+
+Alle neuen öffentlichen Anzeigen und automatischen Aktionen sind zunächst ausgeschaltet.
+
+| Admin-Bereich | Möglichkeiten |
+| --- | --- |
+| Profil | Profilstatus, automatischer Musikstatus, Bento-Layout, Effekte nach Jahreszeit, Zeitplan für zwei Designs nach Besucherzeit und ein eigenes Hintergrundbild mit Unschärfe, Helligkeit und Deckkraft |
+| Links | Optionales Bild pro Bento-Kachel, Papierkorb für Links und Kategorien mit 30 Tagen Aufbewahrung |
+| Musik | Coverfarben, Suchlinks für Spotify, YouTube Music und Apple Music, letzte fünf Titel, private Wunschliste mit Moderation und zeitlich begrenzter Privatmodus |
+| Statistik | Jahresrückblick mit Wiedergaben, Hörtagen, Künstlern und Top-Songs aus dem Musikverlauf |
+| Einstellungen → Benachrichtigungen | Discord-Live-Player mit optionaler Verlaufsliste für den bestehenden Webhook |
+| Monitor | Verbindungen, letzte 50 Versandversuche, automatische Linkprüfung alle sechs Stunden mit Warnung nach zwei aufeinanderfolgenden Fehlern |
+
+Der Privatmodus stoppt die Musikanzeige, die Aufzeichnung und neue Discord-Musikmeldungen. Vorhandene Nachrichten und frühere Einträge bleiben erhalten. Musikwünsche sind nur dem Admin zugänglich und starten keine Wiedergabe. Das Aufräumen entfernt sie und das Discord-Protokoll nach 30 Tagen.
+
+Mit `npm test` laufen die lokalen Tests ohne Netzwerkzugriff oder Datenbank.
+
 ## Voraussetzungen
 
 - Linux für den empfohlenen Produktivbetrieb mit systemd/nginx; Git und Bash für `install.sh`.

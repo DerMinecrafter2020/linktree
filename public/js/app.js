@@ -200,7 +200,8 @@
     menu.hidden = true;
     menu.appendChild(el('p', 'theme-picker-title', t('theme.title')));
 
-    const options = themes.list.map((theme) => {
+    const choices = themes.scheduled ? [{ id: 'auto' }, ...themes.list] : themes.list;
+    const options = choices.map((theme) => {
       const opt = el('button', 'theme-option');
       opt.type = 'button';
       opt.setAttribute('role', 'menuitemradio');
@@ -211,21 +212,21 @@
       text.append(el('span', 'theme-option-name', themeLabel(theme)), el('span', 'theme-option-hint', t('theme.' + theme.id + '.hint')));
       opt.append(sw, text, svgIcon('theme-option-check', 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'));
       opt.addEventListener('click', () => {
-        themes.choose(theme.id);
-        sync();
+        // Bei einer View Transition setzt der Browser das Attribut erst im naechsten Bild.
+        sync(themes.choose(theme.id));
         close(true);
       });
       menu.appendChild(opt);
       return opt;
     });
 
-    function sync() {
-      const id = themes.current();
+    function sync(id = themes.current()) {
       const meta = themes.list.find(theme => theme.id === id) || themes.list[0];
       btnSwatch.dataset.swatch = meta.id;
       btnLabel.textContent = themeLabel(meta);
       btn.setAttribute('aria-label', t('theme.button', { name: themeLabel(meta) }));
-      options.forEach(o => o.setAttribute('aria-checked', String(o.dataset.themeId === id)));
+      const selected = themes.followsSchedule() ? 'auto' : id;
+      options.forEach(o => o.setAttribute('aria-checked', String(o.dataset.themeId === selected)));
     }
     function open() {
       menu.hidden = false;
@@ -254,6 +255,7 @@
     });
     document.addEventListener('pointerdown', (e) => { if (!wrap.contains(e.target)) close(false); });
 
+    wrap.addEventListener('schedulechange', () => sync());
     wrap.append(btn, menu);
     sync();
     // Neben dem Sprach-Umschalter (js/i18n.js), sonst direkt in den body
@@ -372,6 +374,14 @@
     urlEl.setAttribute('aria-hidden', 'true');
 
     top.appendChild(text);
+    if (link.has_photo && document.body.classList.contains('bento')) {
+      const photo = el('img', 'tile-photo');
+      photo.alt = '';
+      photo.loading = 'lazy';
+      photo.src = '/api/links/' + encodeURIComponent(link.id) + '/photo';
+      photo.onerror = () => photo.remove();
+      a.appendChild(photo);
+    }
     a.appendChild(top);
     a.appendChild(urlEl);
     return a;
@@ -436,6 +446,7 @@
       if (player) player.dataset.progressStyle = profile?.player_progress_style === 'line' ? 'line' : 'time';
       if (profile?.player_progress_style === 'line') populateWaveform($('#np-progress-line'));
       renderProfile(profile);
+      window.OpenWebExtras.configure(profile.features, safeUrl);
       buildThemeSwitcher(profile?.allow_visitor_theme !== false);
       const contactBtn = $('#contact-btn');
       if (contactBtn) contactBtn.hidden = !(profile?.contact_enabled && profile?.is_public !== false);
@@ -497,10 +508,17 @@
       if (this.currentTrack) this.renderExtra(this.currentTrack, this.localPosition);
     },
 
+    pollNumber: 0,
+    displayedPoll: 0,
     async tick() {
+      const poll = ++this.pollNumber;
       try {
         const newTrack = await window.NavidromeAPI.nowPlaying();
+        // Eine langsamere alte Antwort darf den Privatmodus nicht rueckgaengig machen.
+        if (poll < this.displayedPoll) return;
+        this.displayedPoll = poll;
         this.failures = 0;
+        this.hidden = newTrack?.music_hidden === true;
         this.applyProgressStyle(newTrack?.player_progress_style);
         if (!newTrack || newTrack.playing !== true) {
           this.currentTrack = null;
@@ -525,6 +543,7 @@
           console.log('[navidrome] neuer Track erkannt, aktualisiere Anzeige');
         }
       } catch (err) {
+        if (poll < this.displayedPoll) return;
         console.warn('[navidrome] poll failed:', err.message);
         // Einzelne fehlgeschlagene Abfragen (Funkloch, Neustart des Servers) nicht sofort als
         // "nichts läuft" anzeigen – erst nach drei Fehlschlägen in Folge (~9 s)
@@ -625,8 +644,9 @@
       this.setState('idle');
       const wrap = $('#navidrome-player');
       if (wrap) {
-        wrap.hidden = false;
+        wrap.hidden = Boolean(this.hidden);
       }
+      window.OpenWebExtras.update(null, this.hidden);
       setText('.np-title', t('player.idle'), wrap);
       setText('.np-artist', t('player.idleHint'), wrap);
       this.renderSource(null);
@@ -679,13 +699,13 @@
       }
       icon.title = meta.name;
       if (icon.dataset.source !== source) {
+        icon.hidden = false;
         icon.onerror = () => { icon.hidden = true; };
         icon.decoding = 'async';
         icon.referrerPolicy = 'no-referrer';
         icon.src = `/api/icon/dashboardicon/${meta.icon}/svg`;
         icon.dataset.source = source;
       }
-      icon.hidden = false;
     },
 
     renderTrack(data, state = 'playing') {
@@ -738,6 +758,7 @@
       }
       setText('.np-title', data.title || t('player.unknown'), wrap);
       setText('.np-artist', artist, wrap);
+      window.OpenWebExtras.update(data, false);
       this.updateFavicon(data.coverUrl);
       const albumEl = wrap?.querySelector('.np-album');
       if (albumEl) {

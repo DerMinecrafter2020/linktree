@@ -42,6 +42,7 @@ server.js                 Einstiegspunkt: Middleware, Setup-Modus, Routen, Cronj
 routes/
   public.js               Öffentliche API (/api/...): Profil, Rechtstexte, Links, Klicks, Icons, QR, Login + 2FA-Login
   admin.js                Admin-API (/api/admin/...), komplett hinter requireAdminSession
+  features.js             Admin-Unterrouter für Profiloptionen, Musikjahr, Wünsche, Papierkorb und Monitor
   navidrome.js            /api/navidrome: Now-Playing + Cover-Proxy (öffentlich), /control (Admin)
   api/status.js           /api/status/now-playing (Quellenauswahl lib/nowplaying.js), Cover-Proxys MA/Spotify
   setup.js                /api/setup (nur im Setup-Modus aktiv)
@@ -51,6 +52,9 @@ lib/
   visibility.js           Gemeinsame Link-Sichtbarkeit (Zeitsteuerung/Ablauf/Profil) fuer alle oeffentlichen Pfade
   webauthn-rp.js          WebAuthn RP-ID/Origin aus APP_URL (nicht aus Request-Headern)
   nowplaying-public.js    Oeffentliche Feld-Allowlist fuer Now-Playing (keine internen Server-URLs)
+  site-features.js        Profiloptionen, Privatmodus, Musikjahr, letzte Titel
+  link-monitor.js         Zeitgesteuerte Prüfung öffentlicher Weblinks und Benachrichtigung
+  integrations.js         Verbindungsstatus der drei Musikquellen und von Discord
   nowplaying.js           Aktive Quelle fuer Startseite, Verlauf und Discord (MA → Spotify → Navidrome)
   spotify.js              Spotify-Web-API-Client: OAuth (Authorization Code), Token-Refresh, Now Playing, Cover
   instagram.js            Instagram-Profilabgleich (Business Login for Instagram): OAuth, 60-Tage-Token + Verlaengerung, Abgleich
@@ -82,7 +86,7 @@ lib/
   analytics.js            User-Agent-/Länder-Parsing für Statistiken
 db/
   migrate.js              Führt db/migrations/*.sql der Reihe nach aus (Tabelle `migrations`)
-  migrations/NNN_*.sql    Schema-Migrationen (fortlaufend nummeriert, nie nachträglich ändern; zuletzt 026: links.admin_only)
+  migrations/NNN_*.sql    Schema-Migrationen (fortlaufend nummeriert, nie nachträglich ändern; zuletzt 030: profile_theme_check)
   seed.js / reset.js      Initialdaten / Datenbank leeren
 public/                   Statische Dateien (werden 1:1 ausgeliefert!)
   index.html, admin.html, login.html, setup.html, changelog.html, impressum.html, datenschutz.html …
@@ -96,6 +100,8 @@ public/                   Statische Dateien (werden 1:1 ausgeliefert!)
   js/i18n.js              Sprache der Besucherseiten (de/en): Woerterbuch, data-i18n-Markierungen, Umschalter, window.OpenWebI18n
   js/api-client.js        window.api – einziger Weg, wie das Frontend das Backend aufruft
   js/app.js               Öffentliche Seite
+  js/profile-extras.js    Profilstatus, Saison, Hintergrund, Coverfarben und Musikaktionen
+  js/admin-features.js    Optionale Funktionen in den bestehenden Admin-Tabs
   js/legal.js             Rechtstexte: sichere Ausgabe, Absätze und Zeilenumbrüche
   js/icons.js             Icon-Darstellung (createResolved, Material-Symbole, Stil weiß/bunt)
   js/admin-ui.js          Admin-Rahmen ohne Fachlogik: Seitenleisten-Gruppen, Offcanvas, Benutzermenue, einklappbare Karten, Kachel-Symbole, Footer
@@ -129,8 +135,8 @@ Dockerfile, docker-compose.yml, .dockerignore, nginx-lb.conf.example
 | Linux-Installation | `bash install.sh` (`update`, `change-password`, `reset-db`, `logs`) |
 | Verschlüsselungsschlüssel offline wiederherstellen | `node scripts/restore-encryption-key.js <Schlüssel-Backup.json>` (im Projektverzeichnis; Passphrase wird verdeckt abgefragt) |
 
-**Tests:** Es gibt keine automatisierten Tests (`npm test` ist ein Platzhalter). Änderungen daher
-manuell im Browser prüfen – besonders Login (Passwort, TOTP, WebAuthn) und Admin-Funktionen.
+**Tests:** `npm test` führt die Tests in `test/` mit Node.js aus. Sie brauchen keine Datenbank
+und keine externen Dienste. Änderungen zusätzlich manuell im Browser prüfen – besonders Login (Passwort, TOTP, WebAuthn) und Admin-Funktionen.
 Ohne lokales PostgreSQL lässt sich der Server gegen **PGlite** testen (`@electric-sql/pglite` +
 `@electric-sql/pglite-socket` in einem separaten Ordner installieren, nicht ins Projekt).
 
@@ -368,6 +374,33 @@ auf eine Quelle mit veraltetem Stand). Zuletzt gemeldeter Titel als JSON `{ key,
 Format `Titel::Interpret::Album` wird noch gelesen). Navidrome-Cover ueber `lib/navidrome.fetchCoverArt()`, nicht per
 HTTP an den eigenen Server. Der Admin-Test (`sendDiscordWebhook`) gibt Discord-Fehler als 502 zurueck. Webhook-URL nie loggen.
 
+**Zusatzfunktionen ab 4.1** werden im Admin in den bestehenden Tabs geladen (`onTabShown`).
+`routes/features.js` hängt als Unterrouter hinter `requireAdminSession`. Einstellungen in
+`site_features.options` nur über `validatePatch()` ändern. Die öffentliche Profil-Antwort nutzt
+`publicOptions()` als Positivliste. Hintergrund und Bento-Bilder sind lokale WebP-Dateien in der
+Datenbank. `/api/links/:id/photo` prüft zusätzlich zur Link-Sichtbarkeit das Layout und den Passwortschutz.
+Tag- und Nachtdesign werden vor dem ersten Zeichnen in `theme-init.js` nach Besucherzeit gewählt.
+Bei einer manuellen Wahl führt „Automatisch“ zum Zeitplan zurück.
+
+- `musicState()` teilt den Abruf von Fortschrittsstil, Sichtbarkeit und Privatmodus für eine Sekunde.
+  Änderungen an Profil und Privatmodus invalidieren den Cache sofort. Der Privatmodus sperrt Titel,
+  Cover, neue Einträge im Verlauf, Musikwünsche, öffentliche Historie, Song-Vorschau und Discord-Musikversand.
+  Beim Wechsel wird die Discord-Warteschlange geleert. Bereits gesendete Nachrichten bleiben bestehen.
+- `GET /api/music/recent` liefert höchstens fünf vorherige Titel und Künstler auf Wunsch.
+  `POST /api/music/requests` nimmt maximal fünf Vorschläge je IP und Stunde an, bis 100 offen sind.
+  Moderation nur im Admin, ohne automatische Wiedergabe. Das Musikjahr wertet `music_history` in
+  Europe/Berlin aus. Es gibt keine rückwirkende Messung der tatsächlichen Hördauer.
+- Optionaler Discord-Live-Modus merkt sich in `discord_live` den Fingerabdruck des Ziels und die
+  Nachrichten-ID. Im Live-Modus ersetzt der neueste Zustand ältere Warteschlangeneinträge.
+  `discord_delivery` verzeichnet Versuche ohne Webhook-URL oder Fehlerantworten von Discord.
+  `lib/integrations.js` hält echte Verbindungszeitpunkte im Arbeitsspeicher.
+- Die Linküberwachung prüft öffentliche HTTP(S)-Standardports höchstens alle sechs Stunden,
+  validiert die Zieladresse bei jedem Sprung und löst nach zwei Fehlern eine Meldung über `lib/alert.js`
+  aus. Nach einer erfolgreichen Prüfung kann ein neuer Ausfall erneut gemeldet werden.
+- Im Papierkorb behalten Links ihre IDs und Kurzlinks. `deleted_at` gehört zu `visibilityColumns()`.
+  Kategorien werden mit den bisherigen Zuordnungen in `category_trash` abgelegt. Die Wartung löscht
+  Papierkorbeinträge, Musikwünsche und Discord-Protokolle nach 30 Tagen.
+
 **Kontaktformular (`lib/contact.js`, Karte in Admin > Einstellungen > Benachrichtigungen):** Knopf
 `#contact-btn` auf der Startseite nur bei `profile.contact_enabled` (`/api/profile`: Formular an, SMTP
 aus `alert_settings` eingerichtet, Empfaenger = `contact_settings.recipient` oder `alert_settings.email_to`).
@@ -583,7 +616,7 @@ sichtbare Wirkung und reine Doku-Änderungen.
 
 ## 10. Bekannte Einschränkungen & offene Punkte
 
-- Keine automatisierten Tests vorhanden.
+- Die Tests in `test/` decken nur einen Teil der Funktionen ab. Für Integrationstests weiterhin eine separate Testdatenbank verwenden.
 - **Docker + Web-Setup (nicht produktiv genutzt):** Der Setup-Assistent schreibt die `.env` in den
   Container (nicht persistent), während `env_file: .env` Platzhalter aus `.env.example` mitliefert.
   Für Docker die `.env` vorab vollständig ausfüllen (`SESSION_SECRET`, `NAVIDROME_ENCRYPTION_KEY`, …).

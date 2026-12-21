@@ -164,10 +164,23 @@
           <h3>Inaktive Links (Archiv)</h3>
           <ul id="archive-list" class="links-list"></ul>
         </div>
+        <div class="card-block" id="trash-card">
+          <h3>Papierkorb</h3>
+          <p>Links und Kategorien lassen sich 30 Tage lang wiederherstellen. Kurzlinks bleiben reserviert. Beim Wiederherstellen gelten die bisherigen Sichtbarkeitseinstellungen.</p>
+          <ul class="feature-list" id="trash-list" aria-live="polite"></ul>
+        </div>
       </section>
 
       <!-- TAB: STATISTIK -->
       <section class="tab" data-tab="stats" hidden>
+        <div class="card-block" id="music-recap">
+          <h3>Dein Musikjahr</h3>
+          <div class="feature-row">
+            <label><span>Jahr</span><select id="recap-year"></select></label>
+            <span class="hint">Aus deinem Musikverlauf · Ortszeit Berlin</span>
+          </div>
+          <div id="recap-result" aria-live="polite"></div>
+        </div>
         <div class="card-block">
           <h3>Statistiken</h3>
           <p class="hint">Klicks, Aufrufe und Hörverlauf im Überblick.</p>
@@ -278,6 +291,40 @@
         </form>
         </div>
 
+        <div class="card-block" id="appearance-card">
+          <h3>Status und Layout</h3>
+          <form class="form feature-form" id="appearance-options">
+            <label><span>Profilstatus</span><input type="text" name="status" maxlength="80" placeholder="z. B. Unterwegs" /></label>
+            <label class="row"><input name="status_music" type="checkbox" /><span>Während der Wiedergabe automatisch „Höre Musik“ anzeigen</span></label>
+            <label class="row"><input name="bento" type="checkbox" /><span>Bento-Layout für Links und Projekte</span></label>
+            <small class="hint">Bilder für die einzelnen Kacheln kannst du beim Bearbeiten eines Links hochladen.</small>
+            <label><span>Saisonale Effekte</span><select name="season">
+              <option value="off">Aus</option><option value="auto">Automatisch nach Jahreszeit</option>
+              <option value="winter">Winter · Schnee</option><option value="spring">Frühling · Blüten</option>
+              <option value="summer">Sommer · Glühwürmchen</option><option value="autumn">Herbst · Blätter</option>
+            </select></label>
+            <label class="row"><input name="auto_theme" type="checkbox" /><span>Design nach Tageszeit wechseln</span></label>
+            <div class="feature-grid" id="theme-times">
+              <label><span>Tagdesign</span><select name="day_theme"></select></label>
+              <label><span>Tag ab</span><select name="day_start"></select></label>
+              <label><span>Nachtdesign</span><select name="night_theme"></select></label>
+              <label><span>Nacht ab</span><select name="night_start"></select></label>
+            </div>
+            <small class="hint">Es gilt die Ortszeit der Besucher. Ihre eigene Designwahl hat Vorrang.</small>
+            <div class="form-actions"><button type="submit" class="btn primary" disabled>Speichern</button></div>
+          </form>
+        </div>
+        <div class="card-block" id="wallpaper-card">
+          <h3>Hintergrundbild</h3>
+          <form class="form feature-form" id="wallpaper-options">
+            <label><span>Bild für die Startseite</span><input type="file" id="wallpaper-file" accept="image/jpeg,image/png,image/webp" /></label>
+            <small class="hint">JPG, PNG oder WebP bis 12 MB. Das Bild wird vor dem Hochladen verkleinert.</small>
+            <div id="wallpaper-sample" hidden><img alt="Vorschau des Hintergrunds" /></div>
+            <div class="feature-ranges"><label><span>Unschärfe <output></output></span><input type="range" min="0" max="24" name="wallpaper_blur" /></label><label><span>Helligkeit <output></output></span><input type="range" min="20" max="130" name="wallpaper_brightness" /></label><label><span>Deckkraft <output></output></span><input type="range" min="0" max="100" name="wallpaper_opacity" /></label></div>
+            <button type="button" class="btn ghost" id="wallpaper-remove" hidden>Bild entfernen</button>
+            <div class="form-actions"><button type="submit" class="btn primary" disabled>Speichern</button></div>
+          </form>
+        </div>
         <div class="card-block" id="instagram-block">
           <h3>Profil von Instagram übernehmen</h3>
           <p>
@@ -442,6 +489,33 @@
 
       <!-- TAB: MUSIK (NAVIDROME) -->
       <section class="tab" data-tab="music" hidden>
+        <div class="card-block" id="music-private">
+          <h3>Privater Musikmodus</h3>
+          <p id="privacy-info" role="status">Status wird geladen …</p>
+          <p class="hint">Pausiert die öffentliche Musikanzeige, den Verlauf und neue Musikmeldungen an Discord. Bereits versendete Nachrichten bleiben erhalten.</p>
+          <form id="privacy-form" class="form">
+            <div class="feature-row">
+              <label><span>Dauer</span><select name="privacy_minutes">
+                <option value="15">15 Minuten</option><option value="60" selected>1 Stunde</option>
+                <option value="240">4 Stunden</option><option value="1440">1 Tag</option>
+                <option value="-1">Bis zum Ausschalten</option>
+              </select></label>
+              <button type="submit" class="btn primary" disabled>Privat hören</button>
+              <button type="button" id="privacy-stop" class="btn ghost" hidden>Privatmodus beenden</button>
+            </div>
+          </form>
+        </div>
+        <div class="card-block" id="music-visibility">
+          <h3>Musik auf der Startseite</h3>
+          <p>Du entscheidest, welche Funktionen Besucher sehen.</p>
+          <form class="form feature-form" id="music-options">
+            <label class="row"><input name="album_colors" type="checkbox" /><span>Akzent und Hintergrund an die Coverfarbe anpassen</span></label>
+            <label class="row"><input name="song_links" type="checkbox" /><span>Songs bei Spotify, YouTube Music und Apple Music suchen</span></label>
+            <label class="row"><input name="public_history" type="checkbox" /><span>Die letzten fünf Titel zum Aufklappen anzeigen</span></label>
+            <label class="row"><input name="requests" type="checkbox" /><span>Anonyme Musikwünsche entgegennehmen</span></label>
+            <div class="form-actions"><button type="submit" class="btn primary" disabled>Speichern</button></div>
+          </form>
+        </div>
         <div class="card-block">
           <h3>Navidrome / Subsonic</h3>
           <p>
@@ -771,6 +845,15 @@
         </div>
 
 
+        <div class="card-block" id="music-requests">
+          <h3>Musikwünsche</h3>
+          <p>Bestätige oder lehne Wünsche ab. Die Auswahl ist privat, startet keine Wiedergabe und wird nach 30 Tagen gelöscht.</p>
+          <div class="feature-row">
+            <label><span class="hint">Anzeigen</span><select id="request-filter"><option value="pending">Offen</option><option value="accepted">Angenommen</option><option value="rejected">Abgelehnt</option></select></label>
+            <button type="button" class="btn ghost" id="requests-refresh">Aktualisieren</button>
+          </div>
+          <ul class="feature-list" id="request-list" aria-live="polite"></ul>
+        </div>
         <div class="card-block" id="navidrome-preview-block">
           <h3>Live-Vorschau</h3>
           <div id="admin-np-player" class="np-player idle" data-progress-style="time" aria-label="Aktuell gespielter Track">
@@ -826,6 +909,26 @@
 
       <!-- TAB: MONITOR -->
       <section class="tab" data-tab="monitor" hidden>
+        <div class="card-block" id="integrations-card">
+          <h3>Integrationen</h3>
+          <p>Letzter Abruf und letzte erfolgreiche Verbindung. Die Musikdienste werden beim Abruf des Players geprüft, Discord beim Versand.</p>
+          <div id="integrations-grid" class="service-grid"></div>
+          <div class="form-actions"><button type="button" class="btn ghost" id="integrations-refresh">Aktualisieren</button></div>
+        </div>
+        <div class="card-block" id="delivery-card">
+          <h3>Discord-Versandprotokoll</h3>
+          <p>Die letzten 50 Versandversuche für Musikmeldungen innerhalb von 30 Tagen.</p>
+          <ul class="feature-list" id="delivery-list"></ul>
+        </div>
+        <div class="card-block" id="health-card">
+          <h3>Linküberwachung</h3>
+          <form class="form feature-form" id="monitor-options">
+            <label class="row"><input name="link_monitor" type="checkbox" /><span>Links automatisch auf Erreichbarkeit prüfen</span></label>
+            <small class="hint">Alle sechs Stunden prüfen wir öffentliche Webadressen auf Standardports. Nach zwei Fehlern in Folge erhältst du eine Warnung über die eingerichteten Alert-Kanäle. Lokale Adressen und E-Mail-Links werden übersprungen.</small>
+            <div class="form-actions"><button type="submit" class="btn primary" disabled>Speichern</button></div>
+          </form>
+          <ul class="feature-list" id="health-list"></ul>
+        </div>
         <div class="card-block">
           <div class="monitor-head">
             <div>
@@ -993,7 +1096,7 @@
                 <form id="discord-form" class="form">
                   <label class="row">
                     <input name="discord_webhook_enabled" type="checkbox" />
-                    <span>Webhook bei neuem Klick aktivieren</span>
+                    <span>Webhook für Linkklicks und Musikmeldungen aktivieren</span>
                   </label>
                   <label>
                     <span>Discord Webhook-URL</span>
@@ -1007,6 +1110,15 @@
                     <button type="button" id="discord-test-btn" class="btn ghost">Test senden</button>
                     <button type="submit" class="btn primary">Speichern</button>
                   </div>
+                </form>
+              </div>
+              <div class="card-block" id="live-card">
+                <h3>Discord Live-Player</h3>
+                <form class="form feature-form" id="live-options">
+                  <label class="row"><input name="discord_live" type="checkbox" /><span>Eine gemeinsame Nachricht bei jedem Titelwechsel aktualisieren</span></label>
+                  <label class="row"><input name="discord_recent" type="checkbox" /><span>Die letzten fünf gespielten Titel in Discord ergänzen</span></label>
+                  <small class="hint">Der Live-Player nutzt den aktivierten Webhook oben. Die Verlaufsliste für Discord ist unabhängig von der öffentlichen Seite.</small>
+                  <div class="form-actions"><button type="submit" class="btn primary" disabled>Speichern</button></div>
                 </form>
               </div>
               <div class="card-block">
@@ -1364,6 +1476,12 @@
         <input name="subtitle" type="text" placeholder="z. B. Mein Kanal" />
       </label>
       <label>
+        <span>Bild für die Bento-Kachel (optional)</span>
+        <input type="file" name="tile_file" accept="image/jpeg,image/png,image/webp" />
+        <small class="hint">Nur bei aktivem Bento-Layout und Links ohne Passwort sichtbar.</small>
+      </label>
+      <label class="row" id="tile-photo-removal" hidden><input type="checkbox" name="tile_clear" /><span>Vorhandenes Kachelbild entfernen</span></label>
+      <label>
         <span>URL</span>
         <input name="url" type="url" required placeholder="https://…" />
       </label>
@@ -1514,6 +1632,7 @@
   <script src="/js/icons.js"></script>
   <script src="/js/navidrome.js"></script>
   <script src="/js/admin-ui.js"></script>
+  <script src="/js/admin-features.js"></script>
   <script src="/js/admin.js"></script>
   <script src="/js/sw-register.js"></script>
 </body>

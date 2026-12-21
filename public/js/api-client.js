@@ -45,6 +45,8 @@
   window.api = {
     // Öffentlich
     getProfile: () => get('/profile'),
+    recentSongs: () => get('/music/recent'),
+    requestSong: (body) => post('/music/requests', body),
     getLegalContent: () => get('/legal-content'),
     getLinks: () => get('/links'),
     getLinkCategories: () => get('/links/categories'),
@@ -58,6 +60,15 @@
 
     // Admin
     getDbInfo: () => get('/admin/db-info'),
+    getFeatures: () => get('/admin/features'),
+    saveFeatures: (changes) => patch('/admin/features', changes),
+    setWallpaper: (image) => put('/admin/features/wallpaper', { image }),
+    getMusicRecap: (year) => get('/admin/music/recap?year=' + encodeURIComponent(year)),
+    getRequests: () => get('/admin/music/requests'),
+    reviewRequest: (id, state) => patch('/admin/music/requests/' + encodeURIComponent(id), { state }),
+    getIntegrations: () => get('/admin/integrations'),
+    getTrash: () => get('/admin/trash'),
+    restoreItem: (id, kind) => post('/admin/trash/' + encodeURIComponent(id) + '/restore', { kind }),
     getServerInfo: () => get('/admin/server-info'),
     getAuditLog: () => get('/admin/audit-log'),
     getAdminLinks: () => get('/admin/links'),
