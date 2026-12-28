@@ -1,74 +1,47 @@
 # OpenWeb – selbst gehostete Link-in-Bio-Seite
 
-OpenWeb ist eine responsive Link-in-Bio-Seite mit Admin-Panel, Statistiken und Musik-Integration. Das Frontend besteht aus Vanilla-HTML/CSS/JavaScript und benötigt keinen Build-Schritt.
+OpenWeb bündelt Links, Profil und den aktuell laufenden Song auf einer öffentlichen Seite. Unter `/admin` verwaltest du Inhalte, Zugriffsrechte, Statistiken und Sicherungen. Die Besucherseiten sind auf Deutsch und Englisch verfügbar, der Adminbereich auf Deutsch.
 
-| Komponente | Technik |
-|---|---|
-| Backend | Node.js **26.x** (Zielversion; Mindestversion **20.19+** oder **22.12+**), Express 4 |
-| Datenbank | PostgreSQL 16 |
-| Anmeldung | E-Mail/Passwort, TOTP und WebAuthn/Passkeys |
-| Oberfläche | Material 3; Themes Dunkel, Midnight, Sunset, Hell, Windows 11 (Mica) und Liquid Glass |
+**Stand v4.3.0** · [Installation](#installation) · [Musik einrichten](#musik-einrichten) · [S3-Backups](#verschlüsselte-backups-in-s3) · [Updates](#updates) · [Changelog](public/changelog.html)
+
+Neu in 4.3 ist der optionale Post-Quantum-Schutz für S3-Backups. Wenn du bereits S3 verwendest, bleibt dein bisheriges Format aktiv, bis du einen öffentlichen ML-KEM-Schlüssel hinterlegst und den Zusatzschutz einschaltest. Lokale JSON-Dateien bleiben unverschlüsselt.
 
 ## Funktionen
 
-### Öffentliche Seite
-
-- Responsive Profilseite mit Kategorien, Kurzlinks und Dashboard-Icons.
-- Links können geplant, zeitlich begrenzt und passwortgeschützt werden. Die Ziel-URL geschützter Links wird erst nach erfolgreicher Passwortprüfung ausgegeben.
-- Besucher können Links teilen, QR-Codes öffnen und – sofern aktiviert – ein Design wählen; das Standard-Design legt der Admin fest.
-- Optionales Kontaktformular: Nachrichten gehen per SMTP an den Admin (Spamschutz ohne Captcha, keine Speicherung).
-- Bot-Schutz: IP-Sperrliste (auch automatisch aus dem UFW Manager) und Browser-Prüfung per unsichtbarer Rechenaufgabe bei verdächtigen Aufrufen – ohne Captcha und ohne Drittanbieter.
-- Link-Vorschau für Discord, WhatsApp & Co.: automatisch erzeugtes Vorschaubild im Seiten-Design (oder eigenes Bild), Embed-Farbe und optional der laufende Song.
-- Now-Playing-Anzeige über Navidrome/Subsonic, Music Assistant oder Spotify (mit Logo der aktiven Quelle); optional mit Discord-Webhook und Musikverlauf.
-- Optionaler Profilabgleich mit Instagram (Profilbild, Beschreibung, Name) für Business-/Creator-Konten, eingerichtet per Assistent im Admin.
-- Impressum und Datenschutzerklärung lassen sich im Admin-Panel pflegen. Leerzeilen und Zeilenumbrüche werden auf den Unterseiten formatiert dargestellt.
-- Nach Admin-Anmeldung erscheint auf der Hauptseite ein mobilfreundlicher Direktzugang zum Admin-Panel.
-
-### Admin-Panel
-
-- Profil-, Link- und Kategorienverwaltung, einschließlich Zeitsteuerung, Ablaufdatum, Passwortschutz und Kurzlinks.
-- Statistiken über 7, 30 oder 90 Tage: Klicks, eindeutige Besucher, Geräte, Browser, Betriebssysteme, Länder und UTM-Parameter; CSV-Export.
-- API-Key-Verwaltung und öffentliche API-Dokumentation.
-- Ressourcenmonitor für CPU, Arbeitsspeicher, Event-Loop, HTTP-Anfragen/-Fehler, Antwortzeiten und PostgreSQL-Verbindungen. Messpunkte werden zentral gespeichert, sind auf anderen Admin-Geräten sichtbar und bleiben bei Neustarts erhalten. Messpunkte werden nach 30 Tagen gelöscht; das Diagramm zeigt die letzte Stunde.
-- Lokale Theme-Auswahl (alle Designs) für Admin-Panel und Login.
-- TOTP- und WebAuthn-Verwaltung, Audit-Log, Benachrichtigungen und JSON-Backups.
-- Verschlüsselungsschlüssel-Backup als separat passwortgeschützte Datei; Wiederherstellung im Admin-Panel oder offline.
-
-### Neue Funktionen in OpenWeb 4.1
-
-Alle neuen öffentlichen Anzeigen und automatischen Aktionen sind zunächst ausgeschaltet.
-
-| Admin-Bereich | Möglichkeiten |
+| Admin-Bereich | Was du dort einstellen oder prüfen kannst |
 | --- | --- |
-| Profil | Profilstatus, automatischer Musikstatus, Bento-Layout, Effekte nach Jahreszeit, Zeitplan für zwei Designs nach Besucherzeit und ein eigenes Hintergrundbild mit Unschärfe, Helligkeit und Deckkraft |
-| Links | Optionales Bild pro Bento-Kachel, Papierkorb für Links und Kategorien mit 30 Tagen Aufbewahrung |
-| Musik | Coverfarben, Suchlinks für Spotify, YouTube Music und Apple Music, letzte fünf Titel, private Wunschliste mit Moderation und zeitlich begrenzter Privatmodus |
-| Statistik | Jahresrückblick mit Wiedergaben, Hörtagen, Künstlern und Top-Songs aus dem Musikverlauf |
-| Einstellungen → Benachrichtigungen | Discord-Live-Player mit optionaler Verlaufsliste für den bestehenden Webhook |
-| Monitor | Verbindungen, letzte 50 Versandversuche, automatische Linkprüfung alle sechs Stunden mit Warnung nach zwei aufeinanderfolgenden Fehlern |
+| Profil | Profilbild, Bio, Status, Instagram-Abgleich für Business- und Creator-Konten, Link-Vorschau für Messenger, Tag- und Nachtwechsel nach Besucherzeit, eigenes Hintergrundbild, saisonale Effekte und Bento-Layout |
+| Links | Bildkacheln, Dashboard-Icons, Kurzlinks, QR-Codes, Zeitpläne, Ablaufdatum, Passwortschutz und Links nur für angemeldete Admins |
+| Musik | Music Assistant, Spotify und Navidrome/Subsonic, Coverfarben, Fortschrittsanzeige, letzte fünf Titel, Musikwünsche und Privatmodus |
+| Statistik | Klicks der letzten 7, 30 oder 90 Tage, Geräte, Browser, Länder, UTM-Parameter, CSV-Export und Musikjahr mit Hörtagen, Wiedergaben und Top-Titeln |
+| Daten | Kategorien, JSON-Import und -Export, Linktree-CSV-Import, lokale Backups, S3-Kopien und separate Sicherung des Anwendungsschlüssels |
+| Monitor | CPU, Arbeitsspeicher, Antwortzeiten, HTTP-Fehler, Datenbankverbindungen, Musikdienste und die letzten 50 Discord-Versandversuche |
+| Einstellungen | TOTP, WebAuthn/Passkeys, Bot-Schutz, Wartungsmodus, Impressum, Datenschutz, SMTP-Kontaktformular und Benachrichtigungen per E-Mail oder Webhook |
+| API und Audit-Log | API-Schlüssel verwalten und wichtige Admin-Aktionen nachverfolgen |
 
-Der Privatmodus stoppt die Musikanzeige, die Aufzeichnung und neue Discord-Musikmeldungen. Vorhandene Nachrichten und frühere Einträge bleiben erhalten. Musikwünsche sind nur dem Admin zugänglich und starten keine Wiedergabe. Das Aufräumen entfernt sie und das Discord-Protokoll nach 30 Tagen.
+Die sechs Designs heißen Dunkel, Midnight, Sunset, Hell, Windows 11 und Liquid Glass. Du legst das Standarddesign fest und kannst Gästen die freie Auswahl erlauben. Für Adminbereich und Login lässt sich das Design separat wählen.
 
-Mit `npm test` laufen die lokalen Tests ohne Netzwerkzugriff oder Datenbank.
+Gelöschte Links und Kategorien kannst du 30 Tage lang im Papierkorb unter **Links** wiederherstellen. Die optionale Linkprüfung kontrolliert öffentliche Webziele alle sechs Stunden und warnt nach zwei aufeinanderfolgenden Fehlern. Das Kontaktformular verschickt Nachrichten per SMTP und speichert sie nicht in OpenWeb.
+
+## Musik einrichten
+
+1. Öffne **Admin → Musik** und starte den Assistenten für die gewünschte Quelle. Mehrere Quellen können gleichzeitig aktiv sein.
+2. Wähle bei Music Assistant den Benutzer und weise ihm in Music Assistant die gewünschten Player zu. Bei leerem Player-Filter zeigt OpenWeb aus Datenschutzgründen keine Wiedergabe dieser Quelle an.
+3. Starte einen Titel und klicke bei Music Assistant auf **Verbindung prüfen**. Falls nach einem Update ein Player fehlt, prüfe die Zuordnung und die Sichtbarkeit für den Benutzer des API-Tokens.
+4. Aktiviere bei Bedarf unter **Einstellungen → Benachrichtigungen** den Discord-Webhook. Der Live-Modus aktualisiert eine gemeinsame Nachricht und kann die letzten fünf Titel ergänzen.
+
+**Quellenwahl.** Laufende Wiedergabe hat Vorrang vor pausierter. Bei gleichem Zustand gilt die Reihenfolge Music Assistant → Spotify → Navidrome. Die Startseite, der Verlauf und Discord verwenden dieselbe Auswahl. Der Server prüft Discord alle zehn Sekunden und führt den Musikverlauf alle 15 Sekunden fort, auch wenn niemand die Seite geöffnet hat.
+
+**Privatsphäre.** Der Privatmodus pausiert die öffentliche Musikanzeige, neue Verlaufseinträge, Musikwünsche und Discord-Musikmeldungen. Frühere Einträge und bereits gesendete Nachrichten bleiben erhalten. Nur der Admin kann Musikwünsche einsehen und annehmen oder ablehnen. Die Annahme startet keine Wiedergabe. Musikwünsche und Versandprotokolle werden nach 30 Tagen gelöscht.
 
 ## Voraussetzungen
 
-- Linux für den empfohlenen Produktivbetrieb mit systemd/nginx; Git und Bash für `install.sh`.
-- Node.js **26.x** (Zielversion) und npm; kompatible Mindestversion ist **20.19+** oder **22.12+**.
-- PostgreSQL 16. Für die alternative Compose-Installation wird Docker Compose benötigt.
-- Eine öffentliche Domain und HTTPS werden für den Produktivbetrieb empfohlen.
+- **Laufzeit** – Node.js 26.x und npm werden empfohlen. Die Paketvorgabe lautet `^20.19.0 || >=22.12.0`. Der optionale Post-Quantum-Schutz benötigt auf Server und Wiederherstellungsrechner Node.js ab 24.7 mit ML-KEM-Unterstützung.
+- **Datenbank** – PostgreSQL 16, lokal oder über eine bestehende Verbindung.
+- **Produktivbetrieb** – Linux mit Bash, Git, systemd und nginx. Verwende eine öffentliche Domain mit HTTPS. Docker Compose ist eine Alternative.
+- **Anwendung** – Express 4 und ein Frontend aus HTML, CSS und JavaScript ohne Build-Schritt.
 
-Node.js 26 ist am 24.10.2026 noch die Current-Version und kein LTS-Release. Für konservativen
-Produktivbetrieb ist Node.js 24 LTS die stabilere Wahl; OpenWeb unterstützt Node 26 wie gewünscht.
-Installationsbefehle für Debian/Ubuntu stehen in [DEPLOYMENT.md](DEPLOYMENT.md#nodejs-26-auf-debianubuntu-installieren).
-
-Für lokale Entwicklung mit nvm (auch nvm-windows):
-
-```bash
-nvm install 26.12.1
-nvm use 26.12.1
-node --version
-```
+Die [Deployment-Anleitung](DEPLOYMENT.md#nodejs-26-auf-debianubuntu-installieren) beschreibt die Einrichtung von Node.js 26 unter Debian und Ubuntu.
 
 ## Installation
 
@@ -84,7 +57,9 @@ sudo env PATH="/opt/node26/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 
 Folge den Fragen zu Datenbank, Admin-Konto, Domain und optionaler Navidrome-Integration. Das Skript generiert Session- und Verschlüsselungsschlüssel und führt die Migrationen sowie das initiale Seeding aus. Die `.env` wird mit restriktiven Dateirechten angelegt.
 
-Nach der Installation ist der Dienst – sofern systemd eingerichtet wurde – über `openweb` verwaltbar:
+Bei der systemd-Installation liegt die Konfiguration in `/var/lib/openweb/.env`. Der Dienstbenutzer `openweb` schreibt lokale Sicherungen nach `/var/lib/openweb/backups`. Der Programmcode gehört `root`.
+
+Öffne nach der Installation `/login` und anschließend `/admin`. Unter `/health` meldet OpenWeb im Normalbetrieb `healthy`, wenn die Datenbank erreichbar ist. Mit diesen Befehlen prüfst du den Dienst, startest ihn neu oder verfolgst das Protokoll.
 
 ```bash
 sudo systemctl status openweb
@@ -96,14 +71,14 @@ Weitere Verwaltungsbefehle:
 
 ```bash
 NODE26_PATH="/opt/node26/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-sudo env PATH="$NODE26_PATH" bash install.sh update             # Aktualisieren und Neustart anbieten
 sudo env PATH="$NODE26_PATH" bash install.sh change-password    # Admin-Passwort ändern
 sudo env PATH="$NODE26_PATH" bash install.sh change-navidrome   # Navidrome-Zugangsdaten ändern
-sudo env PATH="$NODE26_PATH" bash install.sh reset-db           # Datenbank zurücksetzen (löscht Daten)
-sudo bash install.sh logs                                         # systemd-Logs live anzeigen
+sudo bash install.sh logs                                     # systemd-Logs live anzeigen
 ```
 
 ### Alternative: Docker Compose
+
+**Lokale Backups in Docker:** Die mitgelieferte Compose-Datei bindet nur für PostgreSQL ein dauerhaftes Volume ein. Wenn du lokale JSON-Sicherungen behalten möchtest, binde für den Dienst `app` ein beschreibbares Volume ein und setze `BACKUP_DIR` auf dessen Pfad im Container. Sonst gehen diese Dateien beim Ersetzen des Containers verloren.
 
 Docker Compose ist als alternative Betriebsart vorhanden, aber nicht der empfohlene Produktivweg. **Nicht mit den Platzhaltern aus `.env.example` starten.** Compose bindet App und PostgreSQL standardmäßig nur an `127.0.0.1`.
 
@@ -145,7 +120,7 @@ docker compose logs -f app
    npm run db:seed
    ```
 
-   Für das Seeding muss `ADMIN_PASSWORD` (mindestens 8 Zeichen) in `.env` gesetzt sein. Danach `ADMIN_PASSWORD` und `NAVIDROME_PASSWORD` wieder daraus entfernen.
+   Lege vor dem Seeding `ADMIN_EMAIL` und `ADMIN_PASSWORD` (mindestens 8 Zeichen) fest. Entferne danach `ADMIN_PASSWORD` und gegebenenfalls `NAVIDROME_PASSWORD` aus der Konfiguration.
 
 4. Starten:
 
@@ -157,7 +132,19 @@ docker compose logs -f app
 
 Wenn noch keine Datenbank konfiguriert ist oder noch kein aktiver Admin existiert, startet OpenWeb im Setup-Modus. Den Setup-Assistenten nur aus einem vertrauenswürdigen Netzwerk aufrufen und nicht öffentlich erreichbar lassen. Nach erfolgreichem Setup beendet sich der Prozess; bei manuellem Start erneut `npm start` ausführen. Eine konfigurierte, aber nicht erreichbare Datenbank führt absichtlich **nicht** in den öffentlichen Setup-Modus.
 
+### Entwicklung und Tests
+
+Mit `npm run dev` startet der Server nach Codeänderungen automatisch neu. `npm test` führt die Tests ohne laufende Datenbank und ohne externe Dienste aus. Für die vollständigen Post-Quantum-Tests brauchst du eine Node.js-Version mit ML-KEM-Unterstützung.
+
 ## Verschlüsselte Backups in S3
+
+| Sicherung | Speicherort | Zur Wiederherstellung erforderlich |
+| --- | --- | --- |
+| Lokales JSON | Backup-Verzeichnis, eine Datei je UTC-Kalendertag | Leserechte auf die unverschlüsselte Datei |
+| S3 mit AES-256-GCM | Eigenes Objekt je Sicherung, Endung `.enc.json` | Ursprünglicher Anwendungsschlüssel |
+| S3 mit zusätzlichem ML-KEM-768 | Eigenes Objekt je Sicherung, Endung `.pq.enc.json` | Ursprünglicher Anwendungsschlüssel und passender privater ML-KEM-Schlüssel |
+
+### S3 einrichten
 
 1. Sichere zuerst unter **Daten → Verschlüsselungsschlüssel sichern** den Anwendungsschlüssel. Bewahre die Schlüsseldatei und ihre Passphrase getrennt vom Bucket auf.
 2. Lege einen privaten Bucket an. Gib einem eigenen Zugang nur [Schreibrecht für Objekte](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html) im vorgesehenen Ordner, beispielsweise `s3:PutObject` auf `arn:aws:s3:::mein-bucket/openweb/*`. Lege die Aufbewahrungsdauer direkt beim Anbieter fest.
@@ -214,16 +201,21 @@ Das Wiederherstellungspasswort wird verdeckt abgefragt; anschließend den Dienst
 
 | Variable | Zweck |
 |---|---|
-| `DATABASE_URL` | PostgreSQL-Verbindungs-URL; erforderlich im Normalbetrieb |
+| `DATABASE_URL` | PostgreSQL-Verbindungs-URL, alternativ `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` und `DB_PASSWORD` |
+| `APP_URL`, `PUBLIC_DOMAIN` | Öffentliche Basis-URL mit HTTPS und Domain für OAuth, Passkeys und öffentliche Links |
+| `HOST`, `PORT` | Bind-Adresse und Port des Servers, hinter lokalem nginx typischerweise `127.0.0.1` und `3000` |
+| `OPENWEB_DATA_DIR` | Ordner für Konfiguration, Statusdatei und lokale Backups, bei systemd `/var/lib/openweb` |
 | `SESSION_SECRET` | Zufälliger 64-Hex-Wert zum Signieren der Sessions |
-| `NAVIDROME_ENCRYPTION_KEY` | Zufälliger 64-Hex-Wert für verschlüsselte Dienst-Zugangsdaten |
+| `NAVIDROME_ENCRYPTION_KEY` | Anwendungsschlüssel mit 64 Hex-Zeichen für Dienstzugänge einschließlich S3 und beide S3-Backupformate |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initiales Admin-Seeding; `ADMIN_PASSWORD` anschließend entfernen |
 | `ADMIN_IP_ALLOWLIST` | Optionale Liste erlaubter Admin-IPv4-Adressen/CIDR-Netze |
 | `TRUST_PROXY` | Anzahl vertrauenswürdiger Reverse-Proxys; ohne Proxy auf `0` setzen |
 | `DATA_RETENTION_DAYS` | Aufbewahrung von Klickstatistiken (Standard: 365 Tage) |
-| `BACKUP_DIR` | Zielverzeichnis der automatischen JSON-Backups (Standard: `./backups`) |
+| `BACKUP_DIR` | Optionales abweichendes Ziel für lokale JSON-Dateien. Standard ist `backups` im Daten- oder Projektordner. |
 
-Datenbankmigrationen laufen beim Serverstart. Tägliche JSON-Backups werden um 03:00 Uhr erstellt und lassen sich im Admin-Bereich herunterladen oder manuell auslösen. Die tägliche Wartung löscht abgelaufene Sessions, alte Klickdaten und Monitor-Messpunkte älter als 30 Tage. Die Monitor-Gesamtsummen bleiben dauerhaft in der Datenbank erhalten.
+Datenbankmigrationen laufen beim Serverstart. OpenWeb erstellt beim Start und täglich um 03:00 Uhr eine Sicherung. Unter **Daten** kannst du lokale Dateien herunterladen oder eine Sicherung manuell auslösen. Weitere Sicherungen am selben UTC-Tag ersetzen die lokale Tagesdatei. In S3 bleibt jede Kopie separat erhalten.
+
+Die tägliche Wartung löscht abgelaufene Sitzungen, alte Klickdaten und Monitor-Messpunkte älter als 30 Tage. Die Monitor-Gesamtsummen bleiben erhalten. Für lokale Backup-Dateien gibt es keine automatische Löschfrist.
 
 Die automatischen JSON-Backups sichern Profil-, Link-, Kategorie- und ausgewählte Admin-Daten; sie sind keine vollständige PostgreSQL- oder Server-Sicherung. Dateien im Backup-Verzeichnis werden mit restriktiven Dateirechten angelegt.
 
