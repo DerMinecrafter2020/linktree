@@ -134,7 +134,9 @@ Wenn noch keine Datenbank konfiguriert ist oder noch kein aktiver Admin existier
 
 ### Entwicklung und Tests
 
-Mit `npm run dev` startet der Server nach Codeänderungen automatisch neu. `npm test` führt die Tests ohne laufende Datenbank und ohne externe Dienste aus. Für die vollständigen Post-Quantum-Tests brauchst du eine Node.js-Version mit ML-KEM-Unterstützung.
+Mit `npm run dev` startet der [Watch-Modus von Node.js](https://nodejs.org/api/cli.html#--watch) den Server neu, wenn sich `server.js` oder ein geladenes Modul ändert. Bei Änderungen an statischen Dateien unter `public/` lade die Seite im Browser neu.
+
+`npm test` führt die Tests ohne laufende Datenbank und ohne externe Dienste aus. Für die vollständigen Post-Quantum-Tests brauchst du eine Node.js-Version mit ML-KEM-Unterstützung.
 
 ## Verschlüsselte Backups in S3
 

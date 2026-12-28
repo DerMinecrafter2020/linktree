@@ -130,7 +130,7 @@ Dockerfile, docker-compose.yml, .dockerignore, nginx-lb.conf.example
 |-------|--------|
 | Abhängigkeiten installieren | `npm install` (aktualisiert auch `package-lock.json`) |
 | Server starten | `npm start` |
-| Entwicklung mit Auto-Reload | `npm run dev` (nodemon) |
+| Entwicklung mit Auto-Reload | `npm run dev` (integrierter Node.js-Watch-Modus) |
 | Migrationen ausführen | `npm run db:migrate` (läuft auch automatisch beim Serverstart) |
 | Seed / Reset | `npm run db:seed` / `npm run db:reset` |
 | Version erhöhen | `npm run version:patch` / `version:minor` / `version:major` |
