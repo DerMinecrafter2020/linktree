@@ -7,6 +7,21 @@ const setup = require('../lib/setup');
 const v = require('../lib/validators');
 
 const router = express.Router();
+const isProd = () => (process.env.NODE_ENV || 'production') === 'production';
+
+function safeSetupError(err, fallback) {
+  return isProd() ? fallback : err.message;
+}
+
+function isPostgresUrl(raw) {
+  if (typeof raw !== 'string') return false;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'postgres:' || parsed.protocol === 'postgresql:';
+  } catch {
+    return false;
+  }
+}
 
 router.get('/status', async (req, res) => {
   try {
@@ -28,7 +43,7 @@ router.get('/status', async (req, res) => {
         setupRequired: !(err instanceof setup.DatabaseUnavailableError),
         envFileExists: setup.envFileExists(),
         databaseUrl: 'unknown',
-        error: err.message,
+        error: safeSetupError(err, 'Setup-Status derzeit nicht prüfbar.'),
       },
     });
   }
@@ -47,6 +62,9 @@ function maskDatabaseUrl(rawUrl) {
 
 router.get('/config', async (req, res) => {
   try {
+    if (setupState !== 'open' || !(await setup.isSetupRequired())) {
+      return res.status(403).json({ ok: false, error: 'Setup wurde bereits durchgefuehrt.' });
+    }
     const envExists = setup.envFileExists();
     const env = envExists ? setup.parseEnv(setup.readEnvFile()) : {};
 
@@ -76,20 +94,26 @@ router.get('/config', async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeSetupError(err, 'Konfiguration konnte nicht geladen werden.') });
   }
 });
 
 router.post('/test-database', async (req, res) => {
   try {
+    if (setupState !== 'open' || !(await setup.isSetupRequired())) {
+      return res.status(403).json({ ok: false, error: 'Setup wurde bereits durchgefuehrt.' });
+    }
     const url = v.safeText(req.body.databaseUrl, 500);
-    if (!url) {
-      return res.status(400).json({ ok: false, error: 'DATABASE_URL fehlt' });
+    if (!url || !isPostgresUrl(url)) {
+      return res.status(400).json({ ok: false, error: 'Bitte eine gültige PostgreSQL-URL angeben.' });
     }
     const result = await setup.testDatabaseUrl(url);
-    res.json({ ok: result.ok, error: result.error || undefined });
+    res.json({
+      ok: result.ok,
+      error: result.ok ? undefined : (isProd() ? 'Datenbankverbindung fehlgeschlagen.' : result.error),
+    });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeSetupError(err, 'Datenbankverbindung fehlgeschlagen.') });
   }
 });
 
@@ -113,8 +137,8 @@ router.post('/', async (req, res) => {
     const config = req.body;
 
     const databaseUrl = v.safeText(config.databaseUrl, 500);
-    if (!databaseUrl) {
-      return res.status(400).json({ ok: false, error: 'DATABASE_URL ist Pflicht' });
+    if (!databaseUrl || !isPostgresUrl(databaseUrl)) {
+      return res.status(400).json({ ok: false, error: 'Gueltige PostgreSQL DATABASE_URL ist Pflicht' });
     }
 
     const adminEmail = v.validateEmail(config.adminEmail);
@@ -123,8 +147,8 @@ router.post('/', async (req, res) => {
     }
 
     const adminPassword = String(config.adminPassword || '');
-    if (adminPassword.length < 8) {
-      return res.status(400).json({ ok: false, error: 'Admin-Passwort muss mindestens 8 Zeichen haben' });
+    if (adminPassword.length < 8 || Buffer.byteLength(adminPassword, 'utf8') > 1024) {
+      return res.status(400).json({ ok: false, error: 'Admin-Passwort muss 8 bis 1024 Zeichen haben' });
     }
 
     const portNum = parseInt(config.port || '3000', 10);
@@ -180,7 +204,10 @@ router.post('/', async (req, res) => {
     }, 500);
   } catch (err) {
     console.error('[setup] Fehler:', err);
-    res.status(err.status === 400 ? 400 : 500).json({ ok: false, error: err.message });
+    res.status(err.status === 400 ? 400 : 500).json({
+      ok: false,
+      error: err.status === 400 ? err.message : safeSetupError(err, 'Setup fehlgeschlagen.'),
+    });
   } finally {
     // Nach Erfolg (oder wenn bereits eingerichtet) gesperrt lassen, sonst wieder freigeben
     setupState = done ? 'done' : 'open';

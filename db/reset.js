@@ -40,8 +40,13 @@ async function reset() {
   // Benutzer NICHT loeschen, damit Login weiterhin moeglich ist
   console.log('[reset] Daten geloescht. Starte Seed...');
 
-  const seed = require('./seed');
-  // seed.js beendet den Pool selbst, daher nicht hier nochmal end() aufrufen
+  if (process.env.ADMIN_PASSWORD) {
+    const seed = require('./seed');
+    await seed.seed();
+  } else {
+    console.log('[reset] ADMIN_PASSWORD nicht gesetzt – Seeding wird uebersprungen (danach "npm run db:seed" ausfuehren).');
+  }
+  await db.pool.end();
 }
 
 reset().catch((err) => {

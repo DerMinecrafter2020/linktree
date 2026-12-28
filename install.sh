@@ -490,13 +490,14 @@ EOF
       fi
       nginx -t && systemctl reload nginx
       log "nginx eingerichtet."
+      if command -v certbot &>/dev/null && prompt_confirm "SSL-Zertifikat mit Let's Encrypt erstellen" "j"; then
+        certbot --nginx -d "$DOMAIN" --redirect --non-interactive --agree-tos -m "$ADMIN_EMAIL" || warn "certbot ist fehlgeschlagen."
+      else
+        warn "Ohne TLS-Zertifikat laeuft nginx vorerst nur auf Port 80. Bitte HTTPS/certbot einrichten."
+      fi
     elif [[ "$HOST" == "127.0.0.1" ]]; then
       warn "nginx wurde nicht eingerichtet, die App lauscht aber nur auf 127.0.0.1 (HOST in $ENV_FILE)."
       warn "  Ohne Reverse Proxy HOST entfernen und TRUST_PROXY=0 setzen."
-
-      if command -v certbot &>/dev/null && prompt_confirm "SSL-Zertifikat mit Let's Encrypt erstellen" "n"; then
-        certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$ADMIN_EMAIL" || warn "certbot ist fehlgeschlagen."
-      fi
     fi
   else
     warn "Nicht als root ausgefuehrt – systemd/nginx-Skip."

@@ -205,11 +205,12 @@ Ein Aufruf des Admin-Bereichs erzeugt ~18 API-Anfragen – Limits nicht unter di
 senken (bei 60/15 min wurde man nach wenigen Klicks ausgesperrt). Der Brute-Force-Schutz liegt bei
 den Login-Endpunkten, nicht beim Admin-Limit.
 
-**Service Worker (`public/js/sw-register.js`):** Bei einem SW-Update wird **nie automatisch neu geladen**:
+**Service Worker (`public/sw.js` / `public/js/sw-register.js`):** Bei einem SW-Update wird **nie automatisch neu geladen**:
 Der SW arbeitet Network-First und alle eigenen Assets tragen `?v=<Version>`, die gerade geladene Seite ist also
-schon aktuell (früher lud die Startseite nach jedem Update sichtbar ein zweites Mal). Wird während einer
-Sitzung (> 15 s nach dem Laden) eine neue Version aktiv, feuert `openweb:sw-updated`; der Admin zeigt dann
-`#update-notice` mit „Neu laden“ (`bindUpdateNotice`), die Startseite ignoriert es.
+schon aktuell (früher lud die Startseite nach jedem Update sichtbar ein zweites Mal). `/api/`, `/admin`,
+`/login`, `/setup.html`, `/og-image.jpg` sowie Antworten mit `private`/`no-store` werden nie im Cache Storage
+abgelegt. Wird während einer Sitzung (> 15 s nach dem Laden) eine neue Version aktiv, feuert `openweb:sw-updated`;
+der Admin zeigt dann `#update-notice` mit „Neu laden“ (`bindUpdateNotice`), die Startseite ignoriert es.
 
 **Login-Ablauf (`routes/public.js`)**
 `POST /api/login` → Passwort prüfen (oder passwortlos, wenn WebAuthn-Key vorhanden) → ist 2FA
@@ -489,10 +490,13 @@ und warnen. Kein automatischer Rückfall auf v1. Änderungen nur nach Passwortbe
    Spotify, SMTP) nur mit `lib/crypto.encrypt()` speichern und **nie** an den Client zurückgeben
    (der Navidrome-Benutzername darf im Admin-Formular entschlüsselt angezeigt werden). Keine Secrets loggen.
 6. **Auth-Änderungen:** Sensible Kontoänderungen (TOTP einrichten/deaktivieren, Security Key
-   hinzufügen/löschen) verlangen das aktuelle Passwort (`checkCurrentPassword`, im Frontend
-   `askPassword()` – nie `prompt()`). Ein aktives TOTP kann nicht ersetzt, nur deaktiviert werden.
-   WebAuthn-Registrierungs-Challenges liegen in der Session, nicht in
-   `users.webauthn_current_challenge` (die setzt der passwortlose Login ohne Anmeldung).
+   hinzufügen/löschen, S3-Konfiguration ändern/entfernen, Schlüssel-Backup/-Wiederherstellung)
+   verlangen das aktuelle Passwort (`checkCurrentPassword`, im Frontend `askPassword()` – nie `prompt()`)
+   und sind durch `sensitiveAdminLimiter` begrenzt. TOTP-Secrets werden mit `lib/totp.encryptSecret()`
+   verschlüsselt gespeichert (Altbestände beim nächsten Login migriert); beim Deaktivieren von TOTP werden
+   andere Sessions beendet. Ein aktives TOTP kann nicht ersetzt, nur deaktiviert werden. WebAuthn-Challenges
+   (Registrierung **und** Login) liegen ausschließlich in der Session, nicht in
+   `users.webauthn_current_challenge`; passwortloser Login erzwingt `userVerification: 'required'`.
    Nach Login immer `req.session.regenerate()`.
 7. **Fehlermeldungen:** Im Produktionsmodus keine internen Details (`err.message`, Stacktraces) an
    öffentliche Clients senden.

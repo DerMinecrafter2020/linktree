@@ -52,6 +52,15 @@
     <p class="subtitle changelog-lang-note" data-lang-only="en" lang="en" hidden>The release notes are written in German.</p>
     <div class="changelog-list" lang="de">
     <div class="changelog-entry">
+      <h2>2026-12-28 — OpenWeb v4.3.2 (Sicherheits-Härtung)</h2>
+      <ul>
+        <li><strong>2FA &amp; Anmeldung:</strong> TOTP-Secrets werden jetzt verschlüsselt in der Datenbank abgelegt (Altbestände beim nächsten Login automatisch). WebAuthn-Login-Challenges liegen in der Session statt im Benutzerdatensatz, und passwortlose Security-Key-Anmeldungen erfordern eine Benutzerprüfung (PIN/Biometrie). Beim Deaktivieren von TOTP werden andere Sitzungen beendet.</li>
+        <li><strong>Schutz &amp; Rate-Limits:</strong> Fehlerhaft kodierte Bot-Schutz-Cookies werden sauber abgefangen, In-Memory-Speicher begrenzt, sensible Admin-Bestätigungen sowie Klick-Tracking und öffentlicher QR-Generator erhalten eigene Limits, und parallele Anfragen können Token-/IP-Grenzen im Kontaktformular nicht mehr umgehen.</li>
+        <li><strong>SSRF &amp; Webhooks:</strong> Die Link-Prüfung nutzt jetzt dieselbe DNS-geprüfte Routine wie die automatische Überwachung. Discord-Webhooks werden strenger validiert, Weiterleitungen bei Integrationen unterbunden, Metadaten-IPs in Alert-Webhooks blockiert und Fehlerantworten nicht mehr roh durchgereicht.</li>
+        <li><strong>Validierung &amp; Setup:</strong> Magic-Byte-Prüfung für Avatar- und Kachelbilder, UUID-/Zeilenlimits beim Import, Setup-Schutz gegen unbefugte Datenbank-Tests, korrigierter <code>certbot</code>-Zweig in <code>install.sh</code>, kein Standard-DB-Passwort-Fallback mehr in Docker Compose sowie keine Zwischenspeicherung von Admin-/Login-Seiten im Service Worker.</li>
+      </ul>
+    </div>
+    <div class="changelog-entry">
       <h2>2026-12-28 — OpenWeb v4.3.1 (Sicherheitsupdate für die Entwicklung)</h2>
       <ul>
         <li><strong>Entwicklung:</strong> <code>npm run dev</code> nutzt den eingebauten Watch-Modus von Node.js. Damit entfallen nodemon und die von zwei Sicherheitswarnungen betroffene Bibliothek minimatch.</li>

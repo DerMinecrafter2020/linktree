@@ -7,6 +7,7 @@ require('../lib/paths').loadEnv();
 const bcrypt = require('bcrypt');
 const db = require('../lib/db');
 const { assertKey } = require('../lib/crypto');
+const { validateTheme } = require('../lib/validators');
 
 async function seed(overrides = {}) {
   const adminEmail = overrides.adminEmail || process.env.ADMIN_EMAIL || 'admin@example.com';
@@ -72,7 +73,7 @@ async function seed(overrides = {}) {
     (profile.bio || 'Azubi, 21 Jahre alt').slice(0, 280),
     (profile.avatar || 'CA').toUpperCase().slice(0, 2) || 'CA',
     profile.avatarUrl || null,
-    ['dark', 'neon', 'midnight', 'sunset'].includes(profile.theme) ? profile.theme : 'dark',
+    validateTheme(profile.theme),
   ]);
   console.log('[seed] Profil angelegt');
 

@@ -4,7 +4,7 @@
 // Der Cache-Name enthaelt die App-Version. Bei jedem Update
 // wird der alte Cache automatisch geloescht.
 
-const CACHE_NAME = 'openweb-cache-v4.3.1';
+const CACHE_NAME = 'openweb-cache-v4.3.2';
 const PRECACHE = [
   '/',
   '/styles.css',
@@ -58,13 +58,22 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
   
   if (url.pathname.startsWith('/api/')) return;
+  // Admin-, Login-, Setup- und dynamische Vorschaubilder nie im Offline-Cache speichern
+  if (
+    url.pathname === '/admin' ||
+    url.pathname.startsWith('/admin/') ||
+    url.pathname === '/login' ||
+    url.pathname === '/setup.html' ||
+    url.pathname === '/og-image.jpg'
+  ) return;
 
   // Network-First: Versuche immer zuerst vom Server zu laden
   event.respondWith(
     fetch(event.request)
       .then(response => {
-        // Erfolgreiche Antwort im Cache speichern fuer Offline-Nutzung
-        if (response.ok) {
+        const cc = (response.headers.get('cache-control') || '').toLowerCase();
+        // Nur oeffentliche, cachebare Antworten speichern (nie private/no-store)
+        if (response.ok && !cc.includes('no-store') && !cc.includes('private')) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
         }

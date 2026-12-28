@@ -53,7 +53,6 @@
     for (const [k, v] of Object.entries(attrs)) {
       if (v == null || v === false) continue;
       if (k === 'text') { node.textContent = v; continue; }
-      if (k === 'html') { node.innerHTML = v; continue; }
       if (k.startsWith('on') && typeof v === 'function') {
         node.addEventListener(k.slice(2).toLowerCase(), v);
         continue;
@@ -69,7 +68,7 @@
 
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-  const safeText = (s, max = 200) => typeof s === 'string' ? s.replace(/[-]/g, '').slice(0, max) : '';
+  const safeText = (s, max = 200) => typeof s === 'string' ? s.replace(/[\x00-\x1f\x7f]/g, '').slice(0, max) : '';
 
   function safeUrl(u) {
     if (typeof u !== 'string') return null;

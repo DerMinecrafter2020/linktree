@@ -25,6 +25,21 @@ const encryptionKeyBackup = require('../lib/encryption-key-backup');
 const { getAvailableUsers: getMusicAssistantUsers } = require('../lib/musicassistant');
 const navidrome = require('../lib/navidrome');
 const webauthnRp = require('../lib/webauthn-rp');
+const rateLimit = require('express-rate-limit');
+
+const sensitiveAdminLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ ok: false, error: 'Zu viele fehlgeschlagene Sicherheitsbestätigungen. Bitte warte 15 Minuten.' }),
+});
+
+function adminErr(res, next, err) {
+  if ((process.env.NODE_ENV || 'production') === 'production') return next(err);
+  res.status(500).json({ ok: false, error: err.message });
+}
 
 function generateApiKey() {
   return require('crypto').randomBytes(32).toString('hex');
@@ -61,6 +76,31 @@ router.get('/me', (req, res) => {
     ok: true,
     data: { id: req.session.userId, email: req.session.email },
   });
+});
+
+// Server-Info (innerhalb des Admin-Routers hinter requireAdminSession)
+router.get('/server-info', async (req, res, next) => {
+  try {
+    const pkg = require('../package.json');
+    const dbRes = await db.query(`
+      SELECT
+        (SELECT COUNT(*) FROM links) AS links,
+        (SELECT COUNT(*) FROM link_clicks) AS clicks,
+        (SELECT COUNT(*) FROM link_categories) AS categories,
+        (SELECT COUNT(*) FROM api_keys) AS api_keys,
+        (SELECT COUNT(*) FROM user_sessions) AS sessions,
+        (SELECT pg_size_pretty(pg_database_size(current_database()))) AS db_size
+    `);
+    res.json({
+      ok: true,
+      data: {
+        version: pkg.version,
+        nodeEnv: process.env.NODE_ENV || 'production',
+        uptime: process.uptime(),
+        ...dbRes.rows[0],
+      },
+    });
+  } catch (err) { next(err); }
 });
 
 // ---------- Profile ----------
@@ -452,6 +492,9 @@ router.post('/links', async (req, res, next) => {
     const visibleUntil = v.safeDate(req.body.visible_until);
     const visibleWeekdays = v.safeWeekdays(req.body.visible_weekdays);
     const expiresAt = v.safeDate(req.body.expires_at);
+    if (req.body.password && Buffer.byteLength(String(req.body.password), 'utf8') > 1024) {
+      return res.status(400).json({ ok: false, error: 'Passwort zu lang (max. 1024 Zeichen)' });
+    }
     const linkPassword = req.body.password ? await bcrypt.hash(String(req.body.password), 10) : null;
 
     if (!title || !url) {
@@ -564,6 +607,9 @@ router.patch('/links/:id', async (req, res, next) => {
     }
     if (req.body.password !== undefined) {
       const pwd = req.body.password ? String(req.body.password) : '';
+      if (Buffer.byteLength(pwd, 'utf8') > 1024) {
+        return res.status(400).json({ ok: false, error: 'Passwort zu lang (max. 1024 Zeichen)' });
+      }
       updates.push(`password_hash = $${idx++}`);
       values.push(pwd ? await bcrypt.hash(pwd, 10) : null);
     }
@@ -644,7 +690,11 @@ router.post('/settings', async (req, res, next) => {
   try {
     const adminEnabled = req.body.admin_enabled !== false;
     const discordEnabled = !!req.body.discord_webhook_enabled;
-    const discordUrl = req.body.discord_webhook_url ? v.safeUrl(req.body.discord_webhook_url) : null;
+    const rawDiscordUrl = typeof req.body.discord_webhook_url === 'string' ? req.body.discord_webhook_url.trim() : '';
+    if (rawDiscordUrl && !v.isDiscordWebhookUrl(rawDiscordUrl)) {
+      return res.status(400).json({ ok: false, error: 'Bitte eine gültige Discord-Webhook-URL (https://discord.com/api/webhooks/...) eingeben.' });
+    }
+    const discordUrl = rawDiscordUrl || null;
     const discordTemplate = req.body.discord_webhook_template
       ? String(req.body.discord_webhook_template).slice(0, 2000)
       : null;
@@ -908,6 +958,9 @@ router.post('/settings/discord/test', async (req, res, next) => {
     if (!cfg.discord_webhook_url) {
       return res.status(400).json({ ok: false, error: 'Keine Discord-Webhook-URL hinterlegt' });
     }
+    if (!v.isDiscordWebhookUrl(cfg.discord_webhook_url)) {
+      return res.status(400).json({ ok: false, error: 'Die hinterlegte Discord-Webhook-URL ist ungültig.' });
+    }
     const template = cfg.discord_webhook_template || 'Testbenachrichtigung von OpenWeb: **{{title}}**';
     const text = template
       .replace(/\{\{title\}\}/g, 'Test-Link')
@@ -916,11 +969,13 @@ router.post('/settings/discord/test', async (req, res, next) => {
     const response = await fetch(cfg.discord_webhook_url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: text.slice(0, 2000) }),
+      body: JSON.stringify({ content: text.slice(0, 2000), allowed_mentions: { parse: [] } }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) {
-      const body = await response.text().catch(() => '');
-      return res.status(502).json({ ok: false, error: `Discord-Fehler: ${response.status} ${body.slice(0, 200)}` });
+      await response.body?.cancel().catch(() => {});
+      return res.status(502).json({ ok: false, error: `Discord-Fehler: HTTP ${response.status}` });
     }
     res.json({ ok: true });
   } catch (err) {
@@ -999,6 +1054,7 @@ router.post('/settings/navidrome/discord-test', async (req, res, next) => {
 
     // Test-Track; die Quelle bestimmt Quellen-Anzeige und Link in der Discord-Nachricht
     const source = ['navidrome', 'musicassistant', 'spotify'].includes(req.body?.source) ? req.body.source : 'navidrome';
+    const navSettings = await navidrome.getSettings();
     const testTrack = {
       title: 'Test Song (Now Playing)',
       artist: 'OpenWeb Test',
@@ -1008,7 +1064,7 @@ router.post('/settings/navidrome/discord-test', async (req, res, next) => {
       source,
       ...(source === 'spotify'
         ? { spotifyUrl: 'https://open.spotify.com/' }
-        : { url: settings.url || 'https://demo.navidrome.org', albumId: 'test-album-id' }),
+        : { url: navSettings?.url || 'https://demo.navidrome.org', albumId: 'test-album-id' }),
     };
 
     const appUrl = process.env.APP_URL ? process.env.APP_URL.replace(/\/$/, '') : null;
@@ -1555,23 +1611,9 @@ router.get('/links/:id/check', async (req, res, next) => {
     const { rows } = await db.query('SELECT url FROM links WHERE id = $1 AND deleted_at IS NULL LIMIT 1', [req.params.id]);
     if (!rows.length) return res.status(404).json({ ok: false, error: 'Link nicht gefunden' });
     const url = rows[0].url;
-    const start = Date.now();
-    let status = 'unknown';
-    let statusCode = null;
-    try {
-      const r = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(10000) });
-      statusCode = r.status;
-      status = r.ok ? 'ok' : 'error';
-    } catch {
-      try {
-        const r = await fetch(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(10000) });
-        statusCode = r.status;
-        status = r.ok ? 'ok' : 'error';
-      } catch {
-        status = 'unreachable';
-      }
-    }
-    res.json({ ok: true, data: { url, status, statusCode, responseTimeMs: Date.now() - start } });
+    // Gleiche SSRF-geschuetzte Pruefung (DNS-Pinning, nur oeffentliche Ziele) wie der Monitor
+    const result = await require('../lib/link-monitor').probe(url);
+    res.json({ ok: true, data: { url, status: result.status, statusCode: result.code, responseTimeMs: result.responseTimeMs } });
   } catch (err) {
     next(err);
   }
@@ -1610,6 +1652,17 @@ router.post('/import', async (req, res, next) => {
     const data = req.body;
     if (!data || typeof data !== 'object') {
       return res.status(400).json({ ok: false, error: 'Ungueltiger Import' });
+    }
+
+    if (Array.isArray(data.link_categories) && data.link_categories.length > 0) {
+      if (data.link_categories.length > 200 || !data.link_categories.every(c => c && v.isUuid(c.id))) {
+        return res.status(400).json({ ok: false, error: 'Ungültige Kategorie-ID im Import.' });
+      }
+    }
+    if (Array.isArray(data.links) && data.links.length > 0) {
+      if (data.links.length > 1000 || !data.links.every(l => l && (l.category_id == null || l.category_id === '' || v.isUuid(l.category_id)))) {
+        return res.status(400).json({ ok: false, error: 'Ungültige Link-Kategorie-ID oder zu viele Links im Import.' });
+      }
     }
 
     let protectionLost = 0;
@@ -1753,7 +1806,7 @@ router.get('/backups/s3', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.put('/backups/s3', async (req, res, next) => {
+router.put('/backups/s3', sensitiveAdminLimiter, async (req, res, next) => {
   try {
     if (!(await checkCurrentPassword(req))) return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch.' });
     const data = await s3Backup.save(req.body);
@@ -1765,7 +1818,7 @@ router.put('/backups/s3', async (req, res, next) => {
   }
 });
 
-router.delete('/backups/s3', async (req, res, next) => {
+router.delete('/backups/s3', sensitiveAdminLimiter, async (req, res, next) => {
   try {
     if (!(await checkCurrentPassword(req))) return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch.' });
     await db.query('DELETE FROM s3_backup_settings WHERE id = 1');
@@ -1835,6 +1888,7 @@ router.post('/import/linktree-csv', async (req, res, next) => {
   try {
     const rows = req.body.rows;
     if (!Array.isArray(rows)) return res.status(400).json({ ok: false, error: 'rows muss ein Array sein' });
+    if (rows.length > 500) return res.status(400).json({ ok: false, error: 'Höchstens 500 Zeilen pro Import erlaubt.' });
     const countRes = await db.query('SELECT COUNT(*)::int AS count FROM links');
     let position = countRes.rows[0].count;
     let imported = 0;
@@ -1873,11 +1927,11 @@ router.get('/audit-log', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/change-password', async (req, res, next) => {
+router.post('/change-password', sensitiveAdminLimiter, async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.body;
-    if (!currentPassword || !newPassword || String(newPassword).length < 8) {
-      return res.status(400).json({ ok: false, error: 'Aktuelles und neues Passwort (min. 8 Zeichen) erforderlich' });
+    if (!currentPassword || !newPassword || String(newPassword).length < 8 || Buffer.byteLength(String(newPassword), 'utf8') > 1024) {
+      return res.status(400).json({ ok: false, error: 'Aktuelles und neues Passwort (8–1024 Zeichen) erforderlich' });
     }
 
     const user = await findUserByEmail(req.session.email);
@@ -1913,16 +1967,16 @@ router.post('/change-password', async (req, res, next) => {
 
   // ---------- 2FA & WebAuthn Settings ----------
 
-  router.get('/settings/2fa/status', async (req, res) => {
+  router.get('/settings/2fa/status', async (req, res, next) => {
     try {
       const db = require('../lib/db');
       const { rows } = await db.query('SELECT totp_enabled FROM users WHERE id = $1', [req.session.userId]);
       const { rows: webauthn } = await db.query('SELECT id, name, created_at, last_used_at FROM webauthn_credentials WHERE user_id = $1 ORDER BY created_at ASC', [req.session.userId]);
       res.json({ ok: true, data: { totp_enabled: rows[0]?.totp_enabled || false, webauthn_keys: webauthn } });
-    } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+    } catch (err) { adminErr(res, next, err); }
   });
 
-  router.put('/settings/2fa/webauthn/:id', async (req, res) => {
+  router.put('/settings/2fa/webauthn/:id', async (req, res, next) => {
     try {
       const db = require('../lib/db');
       const { name } = req.body;
@@ -1934,19 +1988,19 @@ router.post('/change-password', async (req, res, next) => {
       if (result.rowCount === 0) return res.status(404).json({ ok: false, error: 'Schluessel nicht gefunden' });
       
       res.json({ ok: true, data: result.rows[0] });
-    } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+    } catch (err) { adminErr(res, next, err); }
   });
 
   // Sensible 2FA-Aenderungen erfordern das aktuelle Passwort (Schutz bei uebernommener Session)
   async function checkCurrentPassword(req) {
     const password = req.body?.password;
-    if (!password || typeof password !== 'string') return false;
+    if (!password || typeof password !== 'string' || Buffer.byteLength(password, 'utf8') > 1024) return false;
     const { rows } = await db.query('SELECT password_hash FROM users WHERE id = $1 AND is_active = true', [req.session.userId]);
     if (!rows[0]) return false;
     return verifyPassword(password, rows[0].password_hash);
   }
 
-  router.post('/encryption-key/backup', async (req, res, next) => {
+  router.post('/encryption-key/backup', sensitiveAdminLimiter, async (req, res, next) => {
     try {
       if (!(await checkCurrentPassword(req))) {
         return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch' });
@@ -1972,7 +2026,7 @@ router.post('/change-password', async (req, res, next) => {
     }
   });
 
-  router.post('/encryption-key/restore', async (req, res, next) => {
+  router.post('/encryption-key/restore', sensitiveAdminLimiter, async (req, res, next) => {
     try {
       if (!(await checkCurrentPassword(req))) {
         return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch' });
@@ -1995,7 +2049,7 @@ router.post('/change-password', async (req, res, next) => {
     }
   });
 
-  router.post('/settings/2fa/totp/setup', async (req, res) => {
+  router.post('/settings/2fa/totp/setup', sensitiveAdminLimiter, async (req, res, next) => {
     try {
       if (!(await checkCurrentPassword(req))) {
         return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch' });
@@ -2015,15 +2069,16 @@ router.post('/change-password', async (req, res, next) => {
       const otpauth = totp.buildOtpAuthUri(email, secret);
       const qrcodeUrl = await QRCode.toDataURL(otpauth);
 
-      // Erst nach erfolgreicher Code-Pruefung in der DB speichern -> ein aktives Secret
+      // Erst nach erfolgreicher Code-Pruefung verschluesselt in der DB speichern -> ein aktives Secret
       // wird nicht schon durch das blosse Starten der Einrichtung ueberschrieben
       req.session.pendingTotpSecret = secret;
+      req.session.pendingTotpAttempts = 0;
 
       res.json({ ok: true, data: { secret, qrcode: qrcodeUrl } });
-    } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+    } catch (err) { adminErr(res, next, err); }
   });
 
-  router.post('/settings/2fa/totp/verify', async (req, res) => {
+  router.post('/settings/2fa/totp/verify', sensitiveAdminLimiter, async (req, res, next) => {
     try {
       const secret = req.session.pendingTotpSecret;
       if (!secret) {
@@ -2033,34 +2088,47 @@ router.post('/change-password', async (req, res, next) => {
       const totp = require('../lib/totp');
       const result = await totp.verifyCode(req.body.code, secret);
       if (!result.valid) {
+        req.session.pendingTotpAttempts = (req.session.pendingTotpAttempts || 0) + 1;
+        if (req.session.pendingTotpAttempts >= 10) {
+          delete req.session.pendingTotpSecret;
+          delete req.session.pendingTotpAttempts;
+          return res.status(429).json({ ok: false, error: 'Zu viele Fehlversuche. Bitte TOTP neu einrichten.' });
+        }
         return res.status(400).json({ ok: false, error: 'Ungueltiger Code' });
       }
 
+      const encryptedSecret = totp.encryptSecret(secret);
       const { rowCount } = await db.query(
         'UPDATE users SET totp_secret = $1, totp_enabled = true, totp_last_timestep = $2 WHERE id = $3 AND totp_enabled IS NOT TRUE',
-        [secret, result.timeStep, req.session.userId]
+        [encryptedSecret, result.timeStep, req.session.userId]
       );
       if (!rowCount) {
         return res.status(409).json({ ok: false, error: 'TOTP ist bereits aktiv. Bitte zuerst deaktivieren.' });
       }
       delete req.session.pendingTotpSecret;
+      delete req.session.pendingTotpAttempts;
       await audit.log(req, 'totp_enable', 'user', req.session.userId);
       res.json({ ok: true });
-    } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+    } catch (err) { adminErr(res, next, err); }
   });
 
-  router.post('/settings/2fa/totp/disable', async (req, res) => {
+  router.post('/settings/2fa/totp/disable', sensitiveAdminLimiter, async (req, res, next) => {
     try {
       if (!(await checkCurrentPassword(req))) {
         return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch' });
       }
       await db.query('UPDATE users SET totp_enabled = false, totp_secret = NULL, totp_last_timestep = NULL WHERE id = $1', [req.session.userId]);
+      // Andere Sessions dieses Kontos beenden, wenn 2FA deaktiviert wird
+      await db.query(
+        `DELETE FROM user_sessions WHERE sid <> $1 AND (sess->>'userId' = $2 OR sess->>'pendingUserId' = $2)`,
+        [req.sessionID, String(req.session.userId)]
+      ).catch((err) => console.warn('[totp-disable] Sessions konnten nicht beendet werden:', err.message));
       await audit.log(req, 'totp_disable', 'user', req.session.userId);
       res.json({ ok: true });
-    } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+    } catch (err) { adminErr(res, next, err); }
   });
 
-  router.post('/settings/2fa/webauthn/register-options', async (req, res) => {
+  router.post('/settings/2fa/webauthn/register-options', sensitiveAdminLimiter, async (req, res, next) => {
     try {
       // Ein neuer Schluessel erlaubt passwortlosen Login -> nur mit aktuellem Passwort
       if (!(await checkCurrentPassword(req))) {
@@ -2092,10 +2160,10 @@ router.post('/change-password', async (req, res, next) => {
       // passwortlose Login-Ablauf ohne Anmeldung setzen und darf daher nicht fuer Registrierungen zaehlen
       req.session.webauthnRegChallenge = options.challenge;
       res.json({ ok: true, data: options });
-    } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+    } catch (err) { adminErr(res, next, err); }
   });
 
-  router.post('/settings/2fa/webauthn/register-verify', async (req, res) => {
+  router.post('/settings/2fa/webauthn/register-verify', async (req, res, next) => {
     try {
       const expectedChallenge = req.session.webauthnRegChallenge;
       // Nur einmal verwendbar
@@ -2124,10 +2192,10 @@ router.post('/change-password', async (req, res, next) => {
       } else {
         res.status(400).json({ ok: false, error: 'Registrierung fehlgeschlagen' });
       }
-    } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+    } catch (err) { adminErr(res, next, err); }
   });
   
-  router.delete('/settings/2fa/webauthn/:id', async (req, res) => {
+  router.delete('/settings/2fa/webauthn/:id', sensitiveAdminLimiter, async (req, res, next) => {
     try {
       if (!(await checkCurrentPassword(req))) {
         return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch' });
@@ -2135,7 +2203,7 @@ router.post('/change-password', async (req, res, next) => {
       await db.query('DELETE FROM webauthn_credentials WHERE id = $1 AND user_id = $2', [req.params.id, req.session.userId]);
       await audit.log(req, 'webauthn_delete', 'user', req.session.userId);
       res.json({ ok: true });
-    } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+    } catch (err) { adminErr(res, next, err); }
   });
 
 module.exports = router;

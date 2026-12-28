@@ -67,6 +67,15 @@ async function requireApiKey(req, res, next) {
 // Einfacher In-Memory Rate-Limiter (Brute-Force-Schutz), getrennte Zaehler je Zweck
 const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 Minuten
 const LOGIN_MAX_ATTEMPTS = 10;
+const MAX_TRACKED_IPS = 50000;
+
+function setBounded(map, key, value, now) {
+  if (!map.has(key) && map.size >= MAX_TRACKED_IPS) {
+    for (const [k, r] of map.entries()) if (now >= r.resetAt) map.delete(k);
+    while (map.size >= MAX_TRACKED_IPS) map.delete(map.keys().next().value);
+  }
+  map.set(key, value);
+}
 
 // resetOnSuccess: Erfolg setzt den Zaehler komplett zurueck (Login). Sonst wird nur der
 // eigene Versuch zurueckgebucht (Link-Entsperren: ein bekanntes Passwort darf nicht die
@@ -89,7 +98,7 @@ function createAttemptLimiter(message, { resetOnSuccess = true } = {}) {
     let record = attempts.get(ip);
     if (!record || now >= record.resetAt) {
       record = { count: 0, resetAt: now + LOGIN_WINDOW_MS };
-      attempts.set(ip, record);
+      setBounded(attempts, ip, record, now);
     }
     if (record.count >= LOGIN_MAX_ATTEMPTS) {
       const retryAfter = Math.ceil((record.resetAt - now) / 1000);
@@ -293,7 +302,7 @@ function contactIpLimit(req, res, next) {
   let record = contactByIp.get(ip);
   if (!record || now >= record.resetAt) {
     record = { count: 0, resetAt: now + CONTACT_IP_WINDOW_MS };
-    contactByIp.set(ip, record);
+    setBounded(contactByIp, ip, record, now);
   }
   if (record.count >= CONTACT_IP_MAX) {
     const retryAfter = Math.ceil((record.resetAt - now) / 1000);
@@ -316,17 +325,23 @@ router.get('/contact/token', requirePublicProfile, async (req, res, next) => {
 });
 
 router.post('/contact', requirePublicProfile, contactIpLimit, async (req, res, next) => {
+  // Slot synchron vor dem await belegen, damit parallele Anfragen das IP-Limit nicht umgehen
+  req.contactLimit.count += 1;
+  let keepCount = true;
   try {
     const { rows } = await db.query('SELECT name, handle FROM profile WHERE id = 1 LIMIT 1');
     const result = await contact.submit(req.body || {}, { profile: rows[0], lang: i18n.pickLang(req) });
-    // Versuche zaehlen, die bis zum Versand kamen (auch bei SMTP-Fehler), nicht Tippfehler
-    if (result.status === 200 || result.status === 502) req.contactLimit.count += 1;
+    // Tippfehler/ungueltige Formulare nicht zaehlen (Versand, SMTP-Fehler und Honeypot schon)
+    if (result.status !== 200 && result.status !== 502) keepCount = false;
     if (!result.ok) {
       return res.status(result.status).json({ ok: false, error: result.error, field: result.field, code: result.code });
     }
     res.json({ ok: true, data: { sent: true } });
   } catch (err) {
+    keepCount = false;
     next(err);
+  } finally {
+    if (!keepCount) req.contactLimit.count = Math.max(0, req.contactLimit.count - 1);
   }
 });
 
@@ -433,6 +448,7 @@ async function sendDiscordWebhook(payload) {
     const cfg = rows[0] || {};
     if (!cfg.discord_webhook_enabled || !cfg.discord_webhook_url) return;
     const url = cfg.discord_webhook_url;
+    if (!v.isDiscordWebhookUrl(url)) return;
     const template = cfg.discord_webhook_template || 'Neuer Klick auf **{{title}}** ({{url}})';
     // Replacer-Funktionen: $&, $1 usw. in Titeln/URLs bleiben wortwoertlich
     const text = template
@@ -442,7 +458,9 @@ async function sendDiscordWebhook(payload) {
     await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: text.slice(0, 2000) }),
+      body: JSON.stringify({ content: text.slice(0, 2000), allowed_mentions: { parse: [] } }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
     });
   } catch (err) {
     console.warn('[discord webhook] send failed:', err.message);
@@ -454,7 +472,15 @@ function safeUtm(value) {
   return v.safeText(value, 120).replace(/^[=+\-@]+/, '');
 }
 
-router.post('/links/:id/click', async (req, res, next) => {
+const clickLimit = require('express-rate-limit')({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ ok: false, error: i18n.t(req, 'api.tooMany') }),
+});
+
+router.post('/links/:id/click', clickLimit, async (req, res, next) => {
   try {
     const { id } = req.params;
     // Nur Klicks auf aktuell oeffentlich sichtbare Links zaehlen und melden
@@ -555,13 +581,44 @@ router.get('/icon/dashboardicon/:name/:format?', async (req, res, next) => {
   }
 });
 
-router.get('/qr-code', async (req, res, next) => {
+const qrLimit = require('express-rate-limit')({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ ok: false, error: i18n.t(req, 'api.tooMany') }),
+});
+
+function isOwnOriginUrl(req, text) {
+  let parsed;
+  try { parsed = new URL(text); } catch { return false; }
+  if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+  const origins = new Set();
+  const host = req.get('host');
+  if (host) {
+    origins.add(`${req.protocol}://${host}`.toLowerCase());
+    origins.add(`https://${host}`.toLowerCase());
+  }
+  for (const raw of [process.env.APP_URL, process.env.PUBLIC_DOMAIN]) {
+    if (!raw) continue;
+    try {
+      origins.add(new URL(raw.startsWith('http') ? raw : `https://${raw}`).origin.toLowerCase());
+    } catch { /* ignorieren */ }
+  }
+  return origins.has(parsed.origin.toLowerCase());
+}
+
+router.get('/qr-code', qrLimit, async (req, res, next) => {
   try {
     const text = req.query.text;
     if (!text || typeof text !== 'string') {
       return res.status(400).json({ ok: false, error: 'text Parameter fehlt' });
     }
     const safeText = text.slice(0, 1000);
+    // Oeffentliche Besucher duerfen nur QR-Codes fuer die eigene Seite erzeugen (Missbrauchsschutz)
+    if (!isAdminRequest(req) && !isOwnOriginUrl(req, safeText)) {
+      return res.status(403).json({ ok: false, error: 'QR-Codes sind öffentlich nur für diese Seite erlaubt' });
+    }
     const dataUrl = await require('qrcode').toDataURL(safeText, {
       width: 400,
       margin: 2,
@@ -628,6 +685,10 @@ router.post('/login', rateLimitLogin, async (req, res, next) => {
 
     let passwordValid = false;
     if (password) {
+      if (Buffer.byteLength(String(password), 'utf8') > 1024) {
+        req.loginRateLimit?.increment(true);
+        return res.status(401).json({ ok: false, error: 'Ungueltige Anmeldedaten' });
+      }
       if (accountLocked(res, 'password', user.id)) {
         req.loginRateLimit?.increment(true);
         return;
@@ -640,7 +701,7 @@ router.post('/login', rateLimitLogin, async (req, res, next) => {
       }
     } else if (!hasWebAuthn) {
       req.loginRateLimit?.increment(true);
-      return res.status(400).json({ ok: false, error: 'Passwort erforderlich' });
+      return res.status(401).json({ ok: false, error: 'Ungueltige Anmeldedaten' });
     }
 
     // 2FA / WebAuthn Check
@@ -752,6 +813,13 @@ router.post('/login', rateLimitLogin, async (req, res, next) => {
         req.loginRateLimit?.increment(true);
         return res.status(401).json({ ok: false, error: 'Ungueltiger Code' });
       }
+      // Altbestand: unverschluesseltes TOTP-Secret atomar verschluesselt nachziehen
+      if (!totp.isEncrypted(user.totp_secret)) {
+        await db.query(
+          'UPDATE users SET totp_secret = $1 WHERE id = $2 AND totp_secret = $3',
+          [totp.encryptSecret(user.totp_secret), user.id, user.totp_secret]
+        ).catch(() => {});
+      }
       // Code als verbraucht markieren (atomar, falls zwei Anfragen gleichzeitig kommen)
       const { rowCount } = await db.query(
         'UPDATE users SET totp_last_timestep = $1 WHERE id = $2 AND (totp_last_timestep IS NULL OR totp_last_timestep < $1)',
@@ -765,6 +833,8 @@ router.post('/login', rateLimitLogin, async (req, res, next) => {
       await completeLogin(req, res, user);
     } catch (err) { next(err); }
   });
+
+  const WEBAUTHN_CHALLENGE_MAX_AGE_MS = 5 * 60 * 1000;
 
   router.post('/login/webauthn/options', rateLimitLogin, async (req, res, next) => {
     try {
@@ -780,9 +850,13 @@ router.post('/login', rateLimitLogin, async (req, res, next) => {
           id: r.credential_id,
           type: 'public-key',
         })),
-        userVerification: 'preferred',
+        // Passwortloser Login erfordert PIN/Biometrie am Key, nicht nur Beruehren
+        userVerification: req.session.pendingRequiresWebAuthn ? 'required' : 'preferred',
       });
-      await db.query('UPDATE users SET webauthn_current_challenge = $1 WHERE id = $2', [options.challenge, req.session.pendingUserId]);
+      // Challenge in der Session speichern (nicht in users), damit kein Fremder einen laufenden
+      // Login-Challenge des Admins ueberschreiben oder loeschen kann.
+      req.session.webauthnLoginChallenge = { challenge: options.challenge, createdAt: Date.now() };
+      await new Promise((resolve, reject) => req.session.save((err) => (err ? reject(err) : resolve())));
       res.json({ ok: true, data: options });
     } catch (err) { next(err); }
   });
@@ -790,14 +864,17 @@ router.post('/login', rateLimitLogin, async (req, res, next) => {
   router.post('/login/webauthn/verify', rateLimitLogin, async (req, res, next) => {
     try {
       if (!req.session.pendingUserId) return res.status(401).json({ ok: false, error: 'Session abgelaufen' });
+      const pendingChallenge = req.session.webauthnLoginChallenge;
+      // Challenge ist nur einmal gueltig – auch bei fehlgeschlagener Pruefung
+      delete req.session.webauthnLoginChallenge;
+      if (!pendingChallenge?.challenge || Date.now() - Number(pendingChallenge.createdAt || 0) > WEBAUTHN_CHALLENGE_MAX_AGE_MS) {
+        return res.status(400).json({ ok: false, error: 'Kein aktiver Challenge' });
+      }
+      const expectedChallenge = pendingChallenge.challenge;
       const db = require('../lib/db');
       const { rows } = await db.query('SELECT * FROM users WHERE id = $1 AND is_active = true', [req.session.pendingUserId]);
       const user = rows[0];
-      if (!user || !user.webauthn_current_challenge) return res.status(400).json({ ok: false, error: 'Kein aktiver Challenge' });
-      
-      const expectedChallenge = user.webauthn_current_challenge;
-      // Challenge ist nur einmal gueltig – auch bei fehlgeschlagener Pruefung
-      await db.query('UPDATE users SET webauthn_current_challenge = NULL WHERE id = $1', [user.id]);
+      if (!user) return res.status(401).json({ ok: false, error: 'Session abgelaufen' });
       const { verifyAuthenticationResponse } = require('@simplewebauthn/server');
       
       const body = req.body;
@@ -819,6 +896,7 @@ router.post('/login', rateLimitLogin, async (req, res, next) => {
           expectedChallenge,
           expectedOrigin: rp.origins,
           expectedRPID: rp.rpID,
+          requireUserVerification: Boolean(req.session.pendingRequiresWebAuthn),
           credential: {
             id: authenticator.credential_id,
             publicKey: authenticator.public_key,
