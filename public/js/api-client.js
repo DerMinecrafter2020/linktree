@@ -116,6 +116,10 @@
     sendContactMessage: (message) => post('/contact', message),
     testAlertSettings: () => post('/admin/alert-settings/test'),
     getBackups: () => get('/admin/backups'),
+    getBackupS3: () => get('/admin/backups/s3'),
+    saveBackupS3: data => put('/admin/backups/s3', data),
+    testBackupS3: () => post('/admin/backups/s3/test', {}),
+    disconnectBackupS3: password => del('/admin/backups/s3', { password }),
     createBackup: () => post('/admin/backups', {}),
     createEncryptionKeyBackup: (password, backupPassword) =>
       post('/admin/encryption-key/backup', { password, backupPassword }),

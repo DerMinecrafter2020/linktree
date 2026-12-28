@@ -1384,11 +1384,38 @@
         </div>
         <div class="card-block">
           <h3>Automatische Backups</h3>
-          <p class="hint">Täglich um 03:00 Uhr wird automatisch ein Backup erstellt.</p>
+          <p class="hint">OpenWeb sichert beim Serverstart und täglich um 03:00 Uhr. Lokal gibt es eine JSON-Datei je Tag.</p>
           <ul id="backup-list" class="backup-list"></ul>
           <div class="toolbar">
             <button id="backup-now-btn" class="btn primary">Jetzt Backup erstellen</button>
           </div>
+        </div>
+        <div class="card-block">
+          <h3>S3-Backups</h3>
+          <p class="hint">Zusätzlich zur lokalen Datei wird jedes neue Backup vor dem Upload verschlüsselt. Sichere den Anwendungsschlüssel separat, damit du die Kopien später öffnen kannst.</p>
+          <form id="s3-form" class="form" autocomplete="off">
+            <label class="row"><input type="checkbox" name="enabled" /><span>Automatische und manuelle Backups in S3 speichern</span></label>
+            <div class="feature-grid">
+              <label><span>Bucket</span><input type="text" name="bucket" placeholder="mein-backup-bucket" minlength="3" maxlength="63" required /></label>
+              <label><span>Region</span><input type="text" name="region" placeholder="eu-central-1" maxlength="63" required /></label>
+              <label><span>Endpunkt (für AWS leer lassen)</span><input type="url" name="endpoint" placeholder="https://s3.example.org" maxlength="400" /></label>
+              <label><span>Ordner im Bucket (optional)</span><input type="text" name="prefix" value="openweb" maxlength="300" /></label>
+            </div>
+            <label class="row"><input name="path_style" type="checkbox" /><span>Bucket im URL-Pfad verwenden (Path-Style, z. B. für MinIO)</span></label>
+            <div class="feature-grid">
+              <label><span>Access Key ID</span><input name="access_key" type="password" maxlength="256" autocomplete="new-password" /></label>
+              <label><span>Secret Access Key</span><input name="secret_key" type="password" maxlength="512" autocomplete="new-password" /></label>
+            </div>
+            <p class="hint" id="s3-hint">Verwende einen privaten Bucket und einen Schlüssel mit Schreibrecht für den gewählten Ordner.</p>
+            <div class="toolbar">
+              <button type="submit" class="btn primary" disabled>Speichern</button>
+              <button type="button" class="btn ghost" id="s3-test" disabled>Schreibzugriff testen</button>
+              <button type="button" class="btn ghost" id="s3-remove" hidden>Verbindung entfernen</button>
+            </div>
+            <p class="hint">Der Test schreibt <code>openweb-write-test.json</code> ins gespeicherte Ziel, auch bei deaktiviertem Upload. Alte Sicherungen bleiben im Bucket, bis du dort eine Aufbewahrungsregel festlegst.</p>
+            <p class="hint" id="s3-status" aria-live="polite"></p>
+            <p class="hint" id="s3-result" role="status"></p>
+          </form>
         </div>
         <div class="card-block">
           <h3>Verschlüsselungsschlüssel sichern</h3>

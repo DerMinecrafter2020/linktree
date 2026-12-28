@@ -656,7 +656,7 @@ async function finalizeApp() {
 
     const runBackup = async () => {
       try {
-        const file = await backup.createBackup();
+        const { file } = await backup.createBackup();
         console.log('[backup] Automatisches Backup erstellt:', file);
       } catch (err) {
         console.error('[backup] Fehler beim automatischen Backup:', err.message);

@@ -157,6 +157,26 @@ docker compose logs -f app
 
 Wenn noch keine Datenbank konfiguriert ist oder noch kein aktiver Admin existiert, startet OpenWeb im Setup-Modus. Den Setup-Assistenten nur aus einem vertrauenswürdigen Netzwerk aufrufen und nicht öffentlich erreichbar lassen. Nach erfolgreichem Setup beendet sich der Prozess; bei manuellem Start erneut `npm start` ausführen. Eine konfigurierte, aber nicht erreichbare Datenbank führt absichtlich **nicht** in den öffentlichen Setup-Modus.
 
+## Verschlüsselte Backups in S3
+
+1. Sichere zuerst unter **Daten → Verschlüsselungsschlüssel sichern** den Anwendungsschlüssel. Bewahre die Schlüsseldatei und ihre Passphrase getrennt vom Bucket auf.
+2. Lege einen privaten Bucket an. Gib einem eigenen Zugang nur [Schreibrecht für Objekte](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html) im vorgesehenen Ordner, beispielsweise `s3:PutObject` auf `arn:aws:s3:::mein-bucket/openweb/*`. Lege die Aufbewahrungsdauer direkt beim Anbieter fest.
+3. Öffne **Daten → S3-Backups**. Trage Bucket, Region, Ordner, Access Key ID und Secret Access Key ein. Lass bei Amazon S3 den Endpunkt leer. Nutze bei anderen Anbietern deren HTTPS-Endpunkt ohne Bucket oder Pfad, zum Beispiel `https://s3.example.org:9000`. Aktiviere bei Bedarf Path-Style. Beide Schlüssel werden zusammen verschlüsselt in der Datenbank gespeichert.
+4. Speichere zunächst mit deaktiviertem Upload und bestätige mit dem Admin-Passwort. **Schreibzugriff testen** legt im Zielordner die Datei `openweb-write-test.json` an oder ersetzt sie. Der Test enthält keine Profildaten.
+5. Aktiviere die S3-Kopie, speichere erneut und klicke auf **Jetzt Backup erstellen**. Bei unverändertem Endpunkt bleiben beide Schlüsselfelder leer. Prüfe den letzten Upload im Formular.
+
+OpenWeb legt für jedes neue Backup beim Start, um 03:00 Uhr und beim manuellen Sichern eine eigene Datei mit Zeitstempel und zufälliger ID an. Vorhandene lokale Backups werden nicht nachträglich hochgeladen. Bei einem Fehler bleibt die lokale JSON-Datei erhalten. Der Upload wird bei vorübergehenden Fehlern bis zu dreimal versucht. Danach greifen die eingerichteten Backup-Warnungen. Das Entfernen der Verbindung löscht nur die Einstellungen in OpenWeb.
+
+### Wiederherstellung aus S3
+
+Lade die gewünschte `.enc.json`-Datei über den Anbieter herunter. Führe im Projektverzeichnis mit dem ursprünglichen `NAVIDROME_ENCRYPTION_KEY` den folgenden Befehl aus. Bei einer systemd-Installation muss der Dienstbenutzer die Eingabedatei lesen und die Zieldatei neu anlegen können.
+
+```bash
+sudo -u openweb env OPENWEB_DATA_DIR=/var/lib/openweb node scripts/decrypt-backup.js /var/lib/openweb/kopie.enc.json /var/lib/openweb/wiederherstellung.json
+```
+
+Bei einer lokalen Installation genügt `node scripts/decrypt-backup.js kopie.enc.json wiederherstellung.json`. Vorhandene Zieldateien bleiben unverändert. Schütze die entschlüsselte Datei, sie kann private Links, Passwort-Hashes und eine Webhook-Adresse enthalten. Der JSON-Import unter **Daten** ersetzt Profil- und Linkdaten. Sichere vorher den aktuellen Stand. Die S3-Kopie umfasst denselben Ausschnitt wie das lokale JSON-Backup. Für eine vollständige Wiederherstellung der Installation ist zusätzlich eine PostgreSQL-Sicherung nötig.
+
 ## Zugangsdaten und Schlüssel-Backup
 
 Navidrome-Benutzername und -Passwort, Music-Assistant-Token, Spotify-Client-Secret und -Anmeldung, Instagram-App-Secret und -Zugriff sowie das SMTP-Passwort werden mit AES-256-GCM verschlüsselt in PostgreSQL gespeichert. `NAVIDROME_ENCRYPTION_KEY` muss dauerhaft gesichert und unverändert erhalten bleiben; ohne passenden Schlüssel sind die bestehenden Zugangsdaten nicht entschlüsselbar.

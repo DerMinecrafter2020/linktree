@@ -1425,7 +1425,114 @@
     }
   }
 
+  // Fragt das aktuelle Passwort in einem Dialog ab (maskiert, anders als prompt()).
+  // Liefert das Passwort oder null bei Abbruch.
+  function askPassword(text) {
+    const dlg = $('#confirm-password-dialog');
+    const form = $('#confirm-password-form');
+    if (!dlg || !form) return Promise.resolve(null);
+    $('#confirm-password-text').textContent = text;
+    form.password.value = '';
+    return new Promise((resolve) => {
+      const listeners = new AbortController();
+      const finish = (value) => {
+        listeners.abort();
+        form.password.value = '';
+        if (dlg.open) dlg.close();
+        resolve(value);
+      };
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        finish(form.password.value || null);
+      }, { signal: listeners.signal });
+      $('#confirm-password-cancel')?.addEventListener('click', () => finish(null), { signal: listeners.signal });
+      dlg.addEventListener('close', () => finish(null), { signal: listeners.signal });
+      dlg.showModal();
+      form.password.focus();
+    });
+  }
+
   function bindData() {
+    const s3Form = $('#s3-form');
+    const fields = s3Form.elements;
+    const save = s3Form.querySelector('[type=submit]');
+    const test = $('#s3-test');
+    const remove = $('#s3-remove');
+    const status = $('#s3-status');
+    const result = $('#s3-result');
+    let configured = false;
+    let dirty = false;
+    let busy = false;
+
+    function showS3(data) {
+      configured = data.configured;
+      if (!dirty) {
+        s3Form.reset();
+        if (configured) {
+          for (const name of ['bucket', 'region', 'prefix', 'endpoint']) fields[name].value = data[name];
+          for (const name of ['enabled', 'path_style']) fields[name].checked = data[name];
+        }
+        fields.access_key.required = fields.secret_key.required = !configured;
+        $('#s3-hint').textContent = configured
+          ? 'Schlüssel sind gespeichert. Lass beide Felder leer, um sie beizubehalten. Bei einem neuen Endpunkt sind beide erneut erforderlich.'
+          : 'Verwende einen privaten Bucket und einen Schlüssel mit Schreibrecht für den gewählten Ordner.';
+      }
+      save.disabled = false;
+      test.disabled = !configured || dirty;
+      remove.hidden = !configured;
+      const info = [!configured ? 'Noch kein Ziel eingerichtet.' : data.enabled ? 'S3 aktiviert.' : 'S3 deaktiviert.'];
+      if (data.last_success) info.push('Letzter Upload am ' + new Date(data.last_success).toLocaleString('de-DE') + '.');
+      if (data.last_error) info.push('Fehler am ' + new Date(data.last_attempt).toLocaleString('de-DE') + ' – ' + data.last_error);
+      status.textContent = info.join(' ');
+    }
+
+    async function loadS3() {
+      if (busy) return;
+      try { showS3(await window.api.getBackupS3()); }
+      catch { status.textContent = 'S3-Einstellungen konnten nicht geladen werden.'; }
+    }
+    onTabShown('data', loadS3);
+    s3Form.addEventListener('input', () => {
+      dirty = true;
+      test.disabled = true;
+      result.textContent = 'Änderungen vor dem Test speichern.';
+    });
+    async function changeS3(action) {
+      if (busy) return;
+      busy = true;
+      const body = Object.fromEntries(new FormData(s3Form));
+      body.enabled = fields.enabled.checked;
+      body.path_style = fields.path_style.checked;
+      const controls = s3Form.querySelectorAll('input, button');
+      controls.forEach(control => { control.disabled = true; });
+      try {
+        if (action === 'test') {
+          result.textContent = 'Schreibzugriff wird geprüft …';
+          const response = await window.api.testBackupS3();
+          result.textContent = 'Testdatei geschrieben – ' + response.key;
+          return;
+        }
+        const password = await askPassword(action === 'remove'
+          ? 'Zugangsdaten aus OpenWeb entfernen? Alle Dateien im Bucket bleiben erhalten. Bitte mit deinem Admin-Passwort bestätigen.'
+          : 'Bitte bestätige das S3-Ziel mit deinem aktuellen Admin-Passwort.');
+        if (!password) return;
+        const data = action === 'remove' ? await window.api.disconnectBackupS3(password)
+          : await window.api.saveBackupS3({ ...body, password });
+        dirty = false;
+        showS3(data);
+        result.textContent = action === 'remove' ? 'Verbindung entfernt.' : 'Einstellungen gespeichert.';
+      } catch (err) {
+        result.textContent = err.message;
+      } finally {
+        busy = false;
+        controls.forEach(control => { control.disabled = false; });
+        test.disabled = !configured || dirty;
+      }
+    }
+    s3Form.addEventListener('submit', event => { event.preventDefault(); changeS3('save'); });
+    test.addEventListener('click', () => changeS3('test'));
+    remove.addEventListener('click', () => changeS3('remove'));
+
     const keyBackupForm = $('#encryption-key-backup-form');
     keyBackupForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1489,12 +1596,16 @@
       }
     });
 
-    $('#backup-now-btn')?.addEventListener('click', async () => {
+    $('#backup-now-btn')?.addEventListener('click', async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
       try {
-        await window.api.createBackup();
-        await renderBackups();
-        toast('✅ Backup erstellt');
+        const { s3 } = await window.api.createBackup();
+        await Promise.all([renderBackups(), loadS3()]);
+        if (s3.state === 'failed') toast('Lokal gesichert. ' + s3.error, true);
+        else toast(s3.state === 'uploaded' ? 'Lokal und in S3 gesichert' : 'Lokal gesichert');
       } catch (err) { toast('Fehler: ' + err.message, true); }
+      finally { button.disabled = false; }
     });
 
     $('#export-btn').addEventListener('click', async () => {
@@ -1769,33 +1880,6 @@
       }
     }
     
-    // Fragt das aktuelle Passwort in einem Dialog ab (maskiert, anders als prompt()).
-    // Liefert das Passwort oder null bei Abbruch.
-    function askPassword(text) {
-      const dlg = $('#confirm-password-dialog');
-      const form = $('#confirm-password-form');
-      if (!dlg || !form) return Promise.resolve(null);
-      $('#confirm-password-text').textContent = text;
-      form.password.value = '';
-      return new Promise((resolve) => {
-        const listeners = new AbortController();
-        const finish = (value) => {
-          listeners.abort();
-          form.password.value = '';
-          if (dlg.open) dlg.close();
-          resolve(value);
-        };
-        form.addEventListener('submit', (e) => {
-          e.preventDefault();
-          finish(form.password.value || null);
-        }, { signal: listeners.signal });
-        $('#confirm-password-cancel')?.addEventListener('click', () => finish(null), { signal: listeners.signal });
-        dlg.addEventListener('close', () => finish(null), { signal: listeners.signal });
-        dlg.showModal();
-        form.password.focus();
-      });
-    }
-
     $('#totp-setup-btn')?.addEventListener('click', async () => {
       const password = await askPassword('Zum Einrichten von TOTP bitte dein aktuelles Passwort eingeben.');
       if (!password) return;

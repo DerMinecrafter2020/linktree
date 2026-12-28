@@ -79,6 +79,8 @@ lib/
   changelog.js            Changelog als Daten (parst public/changelog.html) fuer "Was ist neu?" im Admin (Feature-Versionen X.Y.0)
   og.js                   Link-Vorschau: Meta-Tags (applyMetaTags), Vorschaubild speichern/pruefen, Crawler-Erkennung, Song-Zeile
   backup.js               Tägliche JSON-Backups nach ./backups (Rechte 600)
+  s3-backup.js            Optionaler S3-Upload, Testdatei, Zugangsdaten und Status
+  backup-format.js        Verschlüsseltes S3-Dateiformat mit authentifizierter Kennung
   maintenance.js          Aufräumen alter Sessions / Klickdaten und Monitor-Messpunkte (30 Tage)
   navidrome.js            Subsonic-API-Client inkl. Radiosender-Erkennung; saveSettings/getSettings (Anmeldedaten verschluesselt), testConnection/probeServer, fetchCoverArt (Cover-Proxy + Discord)
   musicassistant.js       Music-Assistant-API-Client inkl. testConnection (verstaendliche Fehler + code)
@@ -86,7 +88,7 @@ lib/
   analytics.js            User-Agent-/Länder-Parsing für Statistiken
 db/
   migrate.js              Führt db/migrations/*.sql der Reihe nach aus (Tabelle `migrations`)
-  migrations/NNN_*.sql    Schema-Migrationen (fortlaufend nummeriert, nie nachträglich ändern; zuletzt 030: profile_theme_check)
+  migrations/NNN_*.sql    Schema-Migrationen (fortlaufend nummeriert, nie nachträglich ändern; zuletzt 031: s3_backup_settings)
   seed.js / reset.js      Initialdaten / Datenbank leeren
 public/                   Statische Dateien (werden 1:1 ausgeliefert!)
   index.html, admin.html, login.html, setup.html, changelog.html, impressum.html, datenschutz.html …
@@ -111,6 +113,7 @@ public/                   Statische Dateien (werden 1:1 ausgeliefert!)
   sw.js                   Service Worker (Network-First, cached nie /api/)
 scripts/bump-version.sh   Versionserhöhung (siehe Abschnitt 8)
 scripts/restore-encryption-key.js Offline-Wiederherstellung aus verschlüsseltem Schlüssel-Backup
+scripts/decrypt-backup.js Offline-Entschlüsselung einer S3-Kopie in eine neue JSON-Datei
 scripts/change-password.js Admin-Passwort auf der Kommandozeile setzen (normalisiert E-Mail, beendet Sitzungen)
 .githooks/pre-commit      Automatische Patch-Erhöhung bei jedem Code-Commit
 install.sh                Interaktive Installation auf Linux (systemd, nginx, Docker-DB)
@@ -447,6 +450,16 @@ bleiben Deutsch. Neue Besucherseiten: `js/i18n.js` einbinden und per `sendHtml()
 `/api/links/categories` liefern dann nur für eingeloggte Admins (Vorschau) Inhalte.
 
 ---
+
+**S3-Backups ab 4.2** liegen unter Admin → Daten. `backup.createBackup()` sichert beim Start,
+im täglichen Job und manuell zuerst lokal und liefert `{ file, s3 }`. Optional wird dieselbe
+Momentaufnahme mit `lib/crypto` verschlüsselt und per AWS-SDK hochgeladen. Die S3-Konfiguration
+liegt getrennt vom Export in `s3_backup_settings`. Beide Schlüssel nur zusammen verschlüsselt
+speichern, nie an den Browser senden und bei einem Endpunktwechsel erneut anfordern. Ändern und
+Entfernen erfordern das aktuelle Admin-Passwort. Der Schreibtest nutzt das gespeicherte Ziel
+auch bei ausgeschalteten Uploads. Keine SDK-Fehlertexte weitergeben. Bei Ausfall bleibt die
+lokale Sicherung gültig und `backup_fail` meldet den Fehler. Keine Objekte im Bucket löschen.
+Der Offline-Befehl in der README benötigt den ursprünglichen Anwendungsschlüssel.
 
 ## 6. Sicherheitsregeln (verbindlich)
 

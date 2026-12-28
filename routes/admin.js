@@ -12,6 +12,7 @@ const v = require('../lib/validators');
 const { hashPassword, verifyPassword, findUserByEmail, requireAdminSession } = require('../lib/auth');
 const bcrypt = require('bcrypt');
 const backup = require('../lib/backup');
+const s3Backup = require('../lib/s3-backup');
 const audit = require('../lib/audit');
 const alert = require('../lib/alert');
 const contact = require('../lib/contact');
@@ -1746,6 +1747,44 @@ router.delete('/api-keys/:id', async (req, res, next) => {
 });
 
 // ---------- Backups ----------
+router.get('/backups/s3', async (req, res, next) => {
+  try {
+    res.json({ ok: true, data: await s3Backup.settings() });
+  } catch (err) { next(err); }
+});
+
+router.put('/backups/s3', async (req, res, next) => {
+  try {
+    if (!(await checkCurrentPassword(req))) return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch.' });
+    const data = await s3Backup.save(req.body);
+    await audit.log(req, 's3_update', 'backup', null, { enabled: data.enabled });
+    res.json({ ok: true, data });
+  } catch (err) {
+    if (err instanceof s3Backup.InputError) return res.status(400).json({ ok: false, error: err.message });
+    next(err);
+  }
+});
+
+router.delete('/backups/s3', async (req, res, next) => {
+  try {
+    if (!(await checkCurrentPassword(req))) return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch.' });
+    await db.query('DELETE FROM s3_backup_settings WHERE id = 1');
+    await audit.log(req, 's3_disconnect', 'backup');
+    res.json({ ok: true, data: { configured: false, enabled: false } });
+  } catch (err) { next(err); }
+});
+
+router.post('/backups/s3/test', async (req, res, next) => {
+  try {
+    const data = await s3Backup.test();
+    await audit.log(req, 's3_test', 'backup');
+    res.json({ ok: true, data });
+  } catch (err) {
+    if (err instanceof s3Backup.InputError) return res.status(400).json({ ok: false, error: err.message });
+    next(err);
+  }
+});
+
 router.get('/backups', async (req, res, next) => {
   try {
     const backups = backup.listBackups();
@@ -1757,9 +1796,9 @@ router.get('/backups', async (req, res, next) => {
 
 router.post('/backups', async (req, res, next) => {
   try {
-    const file = await backup.createBackup();
-    await audit.log(req, 'backup', null, null, { file });
-    res.json({ ok: true, data: { file } });
+    const { file, s3 } = await backup.createBackup();
+    await audit.log(req, 'backup', null, null, { file, s3: s3.state });
+    res.json({ ok: true, data: { file, s3 } });
   } catch (err) {
     next(err);
   }
