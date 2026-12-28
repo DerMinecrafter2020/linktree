@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+**/openweb-private.pem
+**/openweb-public.pem
 
 # Wird im Container frisch installiert
 node_modules

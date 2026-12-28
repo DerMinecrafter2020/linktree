@@ -48,3 +48,5 @@ public/*.pdf
 # Laufzeitdaten (Backups enthalten Profildaten und Webhook-URLs)
 backups/
 .last-track-id
+openweb-private.pem
+openweb-public.pem

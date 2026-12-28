@@ -1019,6 +1019,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ds-accent); wi
 
 /* ---------- Profilerweiterungen, Musik und Monitor ---------- */
 .feature-form [hidden], #privacy-form [hidden], #tile-photo-removal[hidden] { display: none; }
+#s3-pq-status, #s3-pq-options { overflow-wrap: anywhere; }
+#s3-pq-options input { max-width: 100%; }
 .feature-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .feature-row label { display: grid; gap: 6px; min-width: 120px; }
 .feature-row select, .feature-grid select { width: 100%; }

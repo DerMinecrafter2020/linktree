@@ -1407,6 +1407,13 @@
               <label><span>Secret Access Key</span><input name="secret_key" type="password" maxlength="512" autocomplete="new-password" /></label>
             </div>
             <p class="hint" id="s3-hint">Verwende einen privaten Bucket und einen Schlüssel mit Schreibrecht für den gewählten Ordner.</p>
+            <label class="row"><input type="checkbox" name="pq_enabled" disabled /><span>Neue S3-Backups zusätzlich mit ML-KEM-768 schützen (Post-Quantum)</span></label>
+            <p class="hint" id="s3-pq-status" aria-live="polite"></p>
+            <div id="s3-pq-options" hidden>
+              <p class="hint">Erzeuge das Schlüsselpaar auf einem vertrauenswürdigen Offline-Rechner im Projektordner mit <code>node scripts/generate-backup-key.js ../openweb-keys</code>.</p>
+              <label><span>Öffentlicher Schlüssel (openweb-public.pem)</span><input id="s3-pq-file" type="file" accept=".pem" /></label>
+              <p class="hint">Zum Wiederherstellen brauchst du den Anwendungsschlüssel und die passende Datei <code>openweb-private.pem</code>. Bewahre alle bisherigen privaten Schlüssel geschützt und offline auf. Zum Beibehalten des gespeicherten Schlüssels lass die Dateiauswahl leer.</p>
+            </div>
             <div class="toolbar">
               <button type="submit" class="btn primary" disabled>Speichern</button>
               <button type="button" class="btn ghost" id="s3-test" disabled>Schreibzugriff testen</button>

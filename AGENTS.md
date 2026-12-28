@@ -81,6 +81,7 @@ lib/
   backup.js               Tägliche JSON-Backups nach ./backups (Rechte 600)
   s3-backup.js            Optionaler S3-Upload, Testdatei, Zugangsdaten und Status
   backup-format.js        Verschlüsseltes S3-Dateiformat mit authentifizierter Kennung
+  backup-pq.js            Zusätzliche ML-KEM-768- und AES-256-GCM-Schicht für S3-Kopien
   maintenance.js          Aufräumen alter Sessions / Klickdaten und Monitor-Messpunkte (30 Tage)
   navidrome.js            Subsonic-API-Client inkl. Radiosender-Erkennung; saveSettings/getSettings (Anmeldedaten verschluesselt), testConnection/probeServer, fetchCoverArt (Cover-Proxy + Discord)
   musicassistant.js       Music-Assistant-API-Client inkl. testConnection (verstaendliche Fehler + code)
@@ -88,7 +89,7 @@ lib/
   analytics.js            User-Agent-/Länder-Parsing für Statistiken
 db/
   migrate.js              Führt db/migrations/*.sql der Reihe nach aus (Tabelle `migrations`)
-  migrations/NNN_*.sql    Schema-Migrationen (fortlaufend nummeriert, nie nachträglich ändern; zuletzt 031: s3_backup_settings)
+  migrations/NNN_*.sql    Schema-Migrationen (fortlaufend nummeriert, nie nachträglich ändern; zuletzt 032: s3_post_quantum)
   seed.js / reset.js      Initialdaten / Datenbank leeren
 public/                   Statische Dateien (werden 1:1 ausgeliefert!)
   index.html, admin.html, login.html, setup.html, changelog.html, impressum.html, datenschutz.html …
@@ -114,6 +115,7 @@ public/                   Statische Dateien (werden 1:1 ausgeliefert!)
 scripts/bump-version.sh   Versionserhöhung (siehe Abschnitt 8)
 scripts/restore-encryption-key.js Offline-Wiederherstellung aus verschlüsseltem Schlüssel-Backup
 scripts/decrypt-backup.js Offline-Entschlüsselung einer S3-Kopie in eine neue JSON-Datei
+scripts/generate-backup-key.js Offline-Schlüsselpaar für ML-KEM-768 außerhalb des Projekts erzeugen
 scripts/change-password.js Admin-Passwort auf der Kommandozeile setzen (normalisiert E-Mail, beendet Sitzungen)
 .githooks/pre-commit      Automatische Patch-Erhöhung bei jedem Code-Commit
 install.sh                Interaktive Installation auf Linux (systemd, nginx, Docker-DB)
@@ -460,6 +462,14 @@ Entfernen erfordern das aktuelle Admin-Passwort. Der Schreibtest nutzt das gespe
 auch bei ausgeschalteten Uploads. Keine SDK-Fehlertexte weitergeben. Bei Ausfall bleibt die
 lokale Sicherung gültig und `backup_fail` meldet den Fehler. Keine Objekte im Bucket löschen.
 Der Offline-Befehl in der README benötigt den ursprünglichen Anwendungsschlüssel.
+
+**Post-Quantum ab 4.3** ist optional und betrifft nur neue S3-Kopien. In `pq_public_key` steht
+ausschließlich ein öffentlicher ML-KEM-768-Schlüssel (SPKI-PEM). NULL wählt das Format v1.
+Private Schlüssel offline erzeugen und aufbewahren. Niemals ins Adminformular, Repository,
+Image oder Bucket übernehmen. Format v2 erfordert beim Entschlüsseln den bisherigen Anwendungsschlüssel
+und den passenden privaten Schlüssel. Node.js ab 24.7 mit ML-KEM ist für v2 erforderlich.
+Fehlt die Unterstützung oder ist der gespeicherte Schlüssel unbrauchbar, Upload abbrechen
+und warnen. Kein automatischer Rückfall auf v1. Änderungen nur nach Passwortbestätigung.
 
 ## 6. Sicherheitsregeln (verbindlich)
 

@@ -1757,7 +1757,7 @@ router.put('/backups/s3', async (req, res, next) => {
   try {
     if (!(await checkCurrentPassword(req))) return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch.' });
     const data = await s3Backup.save(req.body);
-    await audit.log(req, 's3_update', 'backup', null, { enabled: data.enabled });
+    await audit.log(req, 's3_update', 'backup', null, { enabled: data.enabled, postQuantum: data.pq_enabled });
     res.json({ ok: true, data });
   } catch (err) {
     if (err instanceof s3Backup.InputError) return res.status(400).json({ ok: false, error: err.message });
@@ -1770,7 +1770,7 @@ router.delete('/backups/s3', async (req, res, next) => {
     if (!(await checkCurrentPassword(req))) return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch.' });
     await db.query('DELETE FROM s3_backup_settings WHERE id = 1');
     await audit.log(req, 's3_disconnect', 'backup');
-    res.json({ ok: true, data: { configured: false, enabled: false } });
+    res.json({ ok: true, data: await s3Backup.settings() });
   } catch (err) { next(err); }
 });
 

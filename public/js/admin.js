@@ -1460,6 +1460,15 @@
     const remove = $('#s3-remove');
     const status = $('#s3-status');
     const result = $('#s3-result');
+    const pqFile = $('#s3-pq-file');
+    let pqActive = false;
+    let pqAvailable = false;
+    function syncProtection() {
+      fields.pq_enabled.disabled = busy || (!pqAvailable && !pqActive);
+      $('#s3-pq-options').hidden = !fields.pq_enabled.checked;
+      pqFile.required = fields.pq_enabled.checked && !pqActive;
+      if (!fields.pq_enabled.checked) pqFile.value = '';
+    }
     let configured = false;
     let dirty = false;
     let busy = false;
@@ -1468,6 +1477,14 @@
       configured = data.configured;
       if (!dirty) {
         s3Form.reset();
+        pqAvailable = data.pq_available;
+        fields.pq_enabled.checked = pqActive = data.pq_enabled;
+        $('#s3-pq-status').textContent = data.pq_fingerprint
+          ? 'Aktiver Schlüssel · SHA-256 ' + data.pq_fingerprint
+          : pqActive ? 'S3-Uploads blockiert. Prüfe den gespeicherten öffentlichen Schlüssel und die ML-KEM-Unterstützung.'
+          : pqAvailable ? 'Standardmäßig schützt AES-256-GCM die S3-Kopie. Lokale JSON-Dateien bleiben unverändert.'
+          : 'ML-KEM ist auf diesem Server nicht verfügbar. Verwende Node.js ab 24.7 mit ML-KEM-Unterstützung.';
+        syncProtection();
         if (configured) {
           for (const name of ['bucket', 'region', 'prefix', 'endpoint']) fields[name].value = data[name];
           for (const name of ['enabled', 'path_style']) fields[name].checked = data[name];
@@ -1493,6 +1510,7 @@
     }
     onTabShown('data', loadS3);
     s3Form.addEventListener('input', () => {
+      syncProtection();
       dirty = true;
       test.disabled = true;
       result.textContent = 'Änderungen vor dem Test speichern.';
@@ -1503,6 +1521,7 @@
       const body = Object.fromEntries(new FormData(s3Form));
       body.enabled = fields.enabled.checked;
       body.path_style = fields.path_style.checked;
+      delete body.pq_enabled;
       const controls = s3Form.querySelectorAll('input, button');
       controls.forEach(control => { control.disabled = true; });
       try {
@@ -1512,8 +1531,22 @@
           result.textContent = 'Testdatei geschrieben – ' + response.key;
           return;
         }
+        if (action === 'save' && fields.pq_enabled.checked) {
+          body.pq_enabled = true;
+          const file = pqFile.files[0];
+          if (file) {
+            const pem = file.size <= 4096 ? await file.text() : '';
+            // Keine privaten Schlüssel oder Dateien mit zusätzlichen PEM-Blöcken senden.
+            if (!/^-----BEGIN PUBLIC KEY-----\r?\n[A-Za-z0-9+/=\r\n]+\r?\n-----END PUBLIC KEY-----\s*$/.test(pem)) {
+              throw new Error('Nur die öffentliche Datei openweb-public.pem auswählen.');
+            }
+            body.pq_public_key = pem;
+          }
+        } else if (pqActive) body.pq_enabled = false;
         const password = await askPassword(action === 'remove'
           ? 'Zugangsdaten aus OpenWeb entfernen? Alle Dateien im Bucket bleiben erhalten. Bitte mit deinem Admin-Passwort bestätigen.'
+          : pqActive && !body.pq_enabled ? 'Post-Quantum-Schutz für neue S3-Backups ausschalten? Bestätige mit deinem Admin-Passwort.'
+          : pqActive && body.pq_public_key ? 'Öffentlichen Schlüssel ersetzen? Ältere Backups benötigen weiterhin den bisherigen privaten Schlüssel. Bestätige mit deinem Admin-Passwort.'
           : 'Bitte bestätige das S3-Ziel mit deinem aktuellen Admin-Passwort.');
         if (!password) return;
         const data = action === 'remove' ? await window.api.disconnectBackupS3(password)
@@ -1526,6 +1559,7 @@
       } finally {
         busy = false;
         controls.forEach(control => { control.disabled = false; });
+        syncProtection();
         test.disabled = !configured || dirty;
       }
     }

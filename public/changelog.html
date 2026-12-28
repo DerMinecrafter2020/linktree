@@ -52,6 +52,14 @@
     <p class="subtitle changelog-lang-note" data-lang-only="en" lang="en" hidden>The release notes are written in German.</p>
     <div class="changelog-list" lang="de">
     <div class="changelog-entry">
+      <h2>2026-12-28 — OpenWeb v4.3.0 (Post-Quantum-Schutz für S3-Backups)</h2>
+      <ul>
+        <li><strong>S3-Backups:</strong> Unter „Daten“ kannst du neue S3-Kopien zusätzlich mit ML-KEM-768 und AES-256-GCM schützen. Nur der öffentliche Schlüssel wird auf dem Server gespeichert.</li>
+        <li><strong>Wiederherstellung:</strong> Für neue Post-Quantum-Kopien brauchst du den privaten Offline-Schlüssel und den Anwendungsschlüssel. Bisherige Backups lassen sich weiterhin wie gewohnt öffnen.</li>
+        <li><strong>Kompatibilität:</strong> Der Zusatzschutz benötigt Node.js ab 24.7 mit ML-KEM-Unterstützung. Bei einem Fehler bleibt die lokale Kopie erhalten und der geschützte Upload wird gestoppt.</li>
+      </ul>
+    </div>
+    <div class="changelog-entry">
       <h2>2026-12-28 — OpenWeb v4.2.0 (Verschlüsselte S3-Backups)</h2>
       <ul>
         <li><strong>S3-Backups:</strong> Unter „Daten“ kannst du neue manuelle und automatische Backups zusätzlich verschlüsselt in Amazon S3 oder bei einem S3-kompatiblen Anbieter speichern.</li>

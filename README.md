@@ -167,7 +167,26 @@ Wenn noch keine Datenbank konfiguriert ist oder noch kein aktiver Admin existier
 
 OpenWeb legt für jedes neue Backup beim Start, um 03:00 Uhr und beim manuellen Sichern eine eigene Datei mit Zeitstempel und zufälliger ID an. Vorhandene lokale Backups werden nicht nachträglich hochgeladen. Bei einem Fehler bleibt die lokale JSON-Datei erhalten. Der Upload wird bei vorübergehenden Fehlern bis zu dreimal versucht. Danach greifen die eingerichteten Backup-Warnungen. Das Entfernen der Verbindung löscht nur die Einstellungen in OpenWeb.
 
-### Wiederherstellung aus S3
+### Optionaler Post-Quantum-Schutz für neue S3-Kopien
+
+Für diese Option brauchen Server und Wiederherstellungsrechner [Node.js mit ML-KEM-Unterstützung ab 24.7](https://nodejs.org/api/crypto.html#cryptoencapsulatekey-callback). Empfohlen ist Node.js 26. Auf älteren Laufzeiten bleibt das bisherige Format verfügbar. Ein bereits aktivierter Post-Quantum-Schutz blockiert bei fehlender Unterstützung den Upload und löst die konfigurierte Backup-Warnung aus.
+
+1. Sichere den OpenWeb-Anwendungsschlüssel wie unten beschrieben. Er bleibt für beide Formate erforderlich.
+2. Führe auf einem vertrauenswürdigen **Offline-Rechner** im Projektordner `node scripts/generate-backup-key.js ../openweb-keys` aus. Wähle einen neuen Ordner auf einem verschlüsselten Datenträger außerhalb des Projekts. Das Skript benötigt weder Zugangsdaten noch eine Datenbank.
+3. Die private Datei `openweb-private.pem` ist **ohne eigene Passphrase** gespeichert. Halte sie offline, zugriffsgeschützt und redundant gesichert. Nur `openweb-public.pem` geht an den Server.
+4. Aktiviere unter **Daten → S3-Backups** die Option für ML-KEM-768. Wähle die öffentliche Datei, speichere und vergleiche den angezeigten SHA-256-Fingerabdruck mit der Ausgabe des Skripts. Erstelle ein manuelles Backup und teste die Wiederherstellung offline. Der Schreibtest allein prüft nur das Ziel.
+
+OpenWeb verschlüsselt die S3-Kopie zunächst wie bisher mit dem Anwendungsschlüssel. Für jede neue Datei erzeugt [ML-KEM-768 nach FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) ein gemeinsames Geheimnis für eine zweite AES-256-GCM-Schicht. Der private Schlüssel wird beim Sichern nicht benötigt. Die lokale JSON-Datei, bestehende Objekte, Datenbank und TLS-Verbindungen bleiben unverändert.
+
+Lade eine Datei mit der Endung `.pq.enc.json` aus dem Bucket herunter und stelle auf dem Offline-Rechner den ursprünglichen Anwendungsschlüssel bereit. Das Entschlüsselungsskript liest ihn wie OpenWeb aus der Umgebung oder der lokalen Konfiguration. Verwende dann im Projektordner den Befehl
+
+```bash
+node scripts/decrypt-backup.js kopie.pq.enc.json wiederherstellung.json ../openweb-keys/openweb-private.pem
+```
+
+**Bei Verlust eines der beiden Schlüssel ist diese Kopie nicht wiederherstellbar.** Bewahre beim Schlüsselwechsel alle früheren privaten Schlüssel auf, solange zugehörige Backups existieren. Das Feld `id` der S3-Datei entspricht dem öffentlichen Fingerabdruck. Ein Wechsel oder das Deaktivieren gilt nur für neue Kopien.
+
+### Wiederherstellung aus S3 ohne Zusatzschutz
 
 Lade die gewünschte `.enc.json`-Datei über den Anbieter herunter. Führe im Projektverzeichnis mit dem ursprünglichen `NAVIDROME_ENCRYPTION_KEY` den folgenden Befehl aus. Bei einer systemd-Installation muss der Dienstbenutzer die Eingabedatei lesen und die Zieldatei neu anlegen können.
 
