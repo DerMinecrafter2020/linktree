@@ -21,6 +21,8 @@ const { _internal } = element;
 test('Element/Matrix validiert Homeserver-URL und Raum-ID streng', () => {
   assert.equal(_internal.normalizeHomeserverUrl('https://matrix.example.com/'), 'https://matrix.example.com');
   assert.equal(_internal.normalizeHomeserverUrl('https://matrix.example.com/_matrix/client/v3'), 'https://matrix.example.com');
+  assert.equal(_internal.normalizeHomeserverUrl('https://matrix.org'), 'https://matrix-client.matrix.org');
+  assert.equal(_internal.normalizeHomeserverUrl('https://matrix.org/'), 'https://matrix-client.matrix.org');
   for (const bad of ['ftp://matrix.example.com', 'https://user@matrix.example.com', 'https://matrix.example.com?a=1', 'https://matrix.example.com#x', '']) {
     assert.equal(_internal.normalizeHomeserverUrl(bad), null, bad);
   }
@@ -204,4 +206,31 @@ test('Element Live-Modus aktualisiert immer das Original-Event, respektiert Priv
   track.title = 'Blocked';
   await element.tick('https://links.example.test');
   assert.equal(calls.length, 5);
+});
+
+test('Element unterscheidet typische HTTP-403-Ursachen verständlich', async (t) => {
+  const { encrypt } = require('../lib/crypto');
+  const settings = {
+    enabled: true,
+    homeserver_url: 'https://127.0.0.1:8448',
+    room_id: '!music:example.test',
+    access_token_encrypted: encrypt('syt_test_token'),
+    live_enabled: true,
+    show_recent: false,
+  };
+  db.query = async (sql) => {
+    if (sql.includes('FROM element_settings')) return { rows: [settings] };
+    return { rows: [] };
+  };
+  let nextResp;
+  t.mock.method(global, 'fetch', async () => nextResp);
+
+  nextResp = Response.json({ errcode: 'M_FORBIDDEN', error: 'User @bot:example.test not in room !music:example.test' }, { status: 403 });
+  assert.match((await element.sendTest()).error, /noch nicht beigetreten/);
+
+  nextResp = Response.json({ errcode: 'M_FORBIDDEN', error: "You don't have permission to post that to the room." }, { status: 403 });
+  assert.match((await element.sendTest()).error, /Power-Level/);
+
+  nextResp = new Response('Forbidden', { status: 403 });
+  assert.match((await element.sendTest()).error, /Proxy\/WAF/);
 });
