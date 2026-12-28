@@ -41,16 +41,27 @@ test('Element-Nachrichten escapen HTML und bauen korrekte m.replace-Payloads', (
     title: '<b>Song</b> & "More"',
     artist: '<script>x</script>',
     album: '<i>Album</i>',
+    format: 'flac',
+    bitrate: 900,
     source: 'musicassistant',
     url: 'javascript:alert(1)',
   }, {
     live: true,
+    coverMxc: 'mxc://matrix.org/AbCdEf123',
     recentTracks: [{ title: '<img>', artist: 'Band' }],
   });
   assert.equal(msg.content.format, 'org.matrix.custom.html');
   assert.doesNotMatch(msg.content.formatted_body, /<script>|<b>Song<\/b>|<img>|javascript:/i);
+  assert.match(msg.content.formatted_body, /<blockquote>/);
+  assert.match(msg.content.formatted_body, /data-mx-color="#9b72ff"/);
+  assert.match(msg.content.formatted_body, /<img src="mxc:\/\/matrix\.org\/AbCdEf123"/);
+  assert.match(msg.content.formatted_body, /<details><summary>/);
   assert.match(msg.content.formatted_body, /&lt;script&gt;x&lt;\/script&gt;/);
   assert.match(msg.content.formatted_body, /&lt;img&gt;/);
+
+  // Externe Nicht-mxc-Bild-URLs werden im HTML verworfen
+  const noBadImg = _internal.buildContent({ playing: true, title: 'T', source: 'spotify' }, { coverMxc: 'https://evil.test/x.png' });
+  assert.doesNotMatch(noBadImg.content.formatted_body, /<img/);
 
   const edit = _internal.buildEditPayload(msg.content, '$orig-event');
   assert.equal(edit['m.relates_to'].rel_type, 'm.replace');
@@ -235,4 +246,63 @@ test('Element unterscheidet typische HTTP-403-Ursachen verständlich', async (t)
 
   nextResp = new Response('Forbidden', { status: 403 });
   assert.match((await element.sendTest()).error, /Proxy\/WAF/);
+});
+
+test('Element lädt Albumcover einmalig als mxc:// hoch und bettet es im Live-Update ein', async (t) => {
+  const { encrypt } = require('../lib/crypto');
+  const options = {};
+  const settings = {
+    enabled: true,
+    homeserver_url: 'https://127.0.0.1:8448',
+    room_id: '!fFB90t6d-VAAgixU-DtSnVdvxYOw6eglQzJ_GXmQGYg',
+    access_token_encrypted: encrypt('syt_test_token'),
+    live_enabled: true,
+    show_recent: false,
+  };
+  let savedEventId = null;
+  let uploads = 0;
+  const sends = [];
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02]);
+  const track = {
+    playing: true,
+    paused: false,
+    title: 'Cover Track',
+    artist: 'Band',
+    source: 'spotify',
+    testCoverUrl: 'https://images.example.test/cover.png',
+  };
+
+  db.query = async (sql, params) => {
+    if (sql.includes('FROM element_settings')) return { rows: [settings] };
+    if (sql.includes('FROM site_features')) return { rows: [{ options }] };
+    if (sql.includes('FROM element_live') && sql.startsWith('SELECT')) return { rows: savedEventId ? [{ event_id: savedEventId }] : [] };
+    if (sql.startsWith('INSERT INTO element_live')) savedEventId = params[1];
+    return { rows: [] };
+  };
+  activeTrackMock = track;
+  t.mock.method(global, 'fetch', async (url, opts) => {
+    const u = String(url);
+    if (u === 'https://images.example.test/cover.png') {
+      return new Response(pngBytes, { status: 200, headers: { 'content-type': 'image/png' } });
+    }
+    if (u.includes('/_matrix/media/v3/upload')) {
+      uploads += 1;
+      assert.equal(opts.redirect, 'error');
+      return Response.json({ content_uri: 'mxc://matrix.org/CoverHash123' });
+    }
+    sends.push(JSON.parse(opts.body));
+    return Response.json({ event_id: `$ev${sends.length}` });
+  });
+
+  element.settingsChanged();
+  await element.tick('https://links.example.test');
+  assert.equal(uploads, 1);
+  assert.match(sends[0].formatted_body, /<img src="mxc:\/\/matrix\.org\/CoverHash123"/);
+
+  // Pause mit identischem Cover -> nutzt Cache, kein zweiter Upload
+  track.paused = true;
+  await element.tick('https://links.example.test');
+  assert.equal(uploads, 1);
+  assert.match(sends[1]['m.new_content'].formatted_body, /<img src="mxc:\/\/matrix\.org\/CoverHash123"/);
+  assert.match(sends[1]['m.new_content'].formatted_body, /data-mx-color="#d9a036"/);
 });

@@ -55,7 +55,7 @@
       <h2>2026-12-28 — OpenWeb v4.4.0 (Element / Matrix Live-Player)</h2>
       <ul>
         <li><strong>Element / Matrix:</strong> Neue Anbindung unter <em>Einstellungen → Benachrichtigungen</em> über die offizielle Matrix Client-Server-API (Homeserver-URL inkl. <code>matrix.org</code>-Auflösung auf <code>matrix-client.matrix.org</code>, klassische sowie Raumversion-12-IDs ohne Domain und verschlüsselt gespeichertes Access-Token).</li>
-        <li><strong>Nachricht aktualisieren:</strong> Im Live-Modus wird dieselbe Nachricht bei Titel- und Pausenwechseln per <code>m.replace</code> in unverschlüsselten Räumen aktualisiert, statt jedes Mal eine neue Nachricht zu senden – optional mit den letzten fünf gespielten Titeln und einem Knopf zum Zurücksetzen der Live-Nachricht.</li>
+        <li><strong>Nachricht aktualisieren:</strong> Im Live-Modus wird dieselbe Nachricht bei Titel- und Pausenwechseln per <code>m.replace</code> in unverschlüsselten Räumen aktualisiert, statt jedes Mal eine neue Nachricht zu senden – formatiert als kompakte Karte mit <code>blockquote</code>-Akzent, Quellenfarbe, optionalem Albumcover (<code>mxc://</code>-Upload mit Cache), einklappbaren letzten fünf Titeln (<code>&lt;details&gt;</code>) und einem Knopf zum Zurücksetzen der Live-Nachricht.</li>
         <li><strong>Monitor &amp; Privatmodus:</strong> Der Integrationsmonitor zeigt Status und Versandprotokoll für Element zusammen mit Discord. Im Privatmodus werden auch Element-Meldungen pausiert.</li>
       </ul>
     </div>
