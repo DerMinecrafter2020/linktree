@@ -27,6 +27,8 @@ test('Element/Matrix validiert Homeserver-URL und Raum-ID streng', () => {
     assert.equal(_internal.normalizeHomeserverUrl(bad), null, bad);
   }
   assert.equal(_internal.isValidRoomId('!abc123:example.com'), true);
+  assert.equal(_internal.isValidRoomId('!abc123:example.com:8448'), true);
+  assert.equal(_internal.isValidRoomId('!fFB90t6d-VAAgixU-DtSnVdvxYOw6eglQzJ_GXmQGYg'), true);
   for (const bad of ['#alias:example.com', '!no-domain', '!a/b:example.com', '!a b:example.com', '']) {
     assert.equal(_internal.isValidRoomId(bad), false, bad);
   }
