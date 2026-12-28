@@ -718,6 +718,52 @@ router.post('/settings', async (req, res, next) => {
   }
 });
 
+// ---------- Element / Matrix (Now Playing mit m.replace) ----------
+const elementNotifier = require('../lib/element');
+
+router.get('/settings/element', async (req, res, next) => {
+  try {
+    res.json({ ok: true, data: await elementNotifier.settingsView() });
+  } catch (err) { next(err); }
+});
+
+router.post('/settings/element', async (req, res, next) => {
+  try {
+    const data = await elementNotifier.saveSettings(req.body || {});
+    await audit.log(req, 'settings_update', 'element', 1, {
+      enabled: data.enabled,
+      live_enabled: data.live_enabled,
+      show_recent: data.show_recent,
+    });
+    res.json({ ok: true, data });
+  } catch (err) {
+    if (err instanceof elementNotifier.InputError) return res.status(400).json({ ok: false, error: err.message });
+    next(err);
+  }
+});
+
+router.post('/settings/element/test', async (req, res, next) => {
+  try {
+    const appUrl = process.env.APP_URL ? process.env.APP_URL.replace(/\/$/, '') : null;
+    const result = await elementNotifier.sendTest(appUrl);
+    if (!result.ok) {
+      return res.status(502).json({ ok: false, error: `Element-Fehler: ${result.error}` });
+    }
+    res.json({ ok: true, data: result });
+  } catch (err) {
+    if (err instanceof elementNotifier.InputError) return res.status(400).json({ ok: false, error: err.message });
+    next(err);
+  }
+});
+
+router.post('/settings/element/reset-live', async (req, res, next) => {
+  try {
+    const data = await elementNotifier.resetLiveMessage();
+    await audit.log(req, 'reset_live', 'element', 1);
+    res.json({ ok: true, data });
+  } catch (err) { next(err); }
+});
+
 router.get('/alert-settings', async (req, res, next) => {
   try {
     const { rows } = await db.query(`

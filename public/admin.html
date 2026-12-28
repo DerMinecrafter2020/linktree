@@ -492,7 +492,7 @@
         <div class="card-block" id="music-private">
           <h3>Privater Musikmodus</h3>
           <p id="privacy-info" role="status">Status wird geladen …</p>
-          <p class="hint">Pausiert die öffentliche Musikanzeige, den Verlauf und neue Musikmeldungen an Discord. Bereits versendete Nachrichten bleiben erhalten.</p>
+          <p class="hint">Pausiert die öffentliche Musikanzeige, den Verlauf und neue Musikmeldungen an Discord und Element. Bereits versendete Nachrichten bleiben erhalten.</p>
           <form id="privacy-form" class="form">
             <div class="feature-row">
               <label><span>Dauer</span><select name="privacy_minutes">
@@ -911,13 +911,13 @@
       <section class="tab" data-tab="monitor" hidden>
         <div class="card-block" id="integrations-card">
           <h3>Integrationen</h3>
-          <p>Letzter Abruf und letzte erfolgreiche Verbindung. Die Musikdienste werden beim Abruf des Players geprüft, Discord beim Versand.</p>
+          <p>Letzter Abruf und letzte erfolgreiche Verbindung. Die Musikdienste werden beim Abruf des Players geprüft, Discord und Element beim Versand.</p>
           <div id="integrations-grid" class="service-grid"></div>
           <div class="form-actions"><button type="button" class="btn ghost" id="integrations-refresh">Aktualisieren</button></div>
         </div>
         <div class="card-block" id="delivery-card">
-          <h3>Discord-Versandprotokoll</h3>
-          <p>Die letzten 50 Versandversuche für Musikmeldungen innerhalb von 30 Tagen.</p>
+          <h3>Versandprotokoll (Discord &amp; Element)</h3>
+          <p>Die letzten 50 Versandversuche für Musikmeldungen je Kanal innerhalb von 30 Tagen.</p>
           <ul class="feature-list" id="delivery-list"></ul>
         </div>
         <div class="card-block" id="health-card">
@@ -1119,6 +1119,44 @@
                   <label class="row"><input name="discord_recent" type="checkbox" /><span>Die letzten fünf gespielten Titel in Discord ergänzen</span></label>
                   <small class="hint">Der Live-Player nutzt den aktivierten Webhook oben. Die Verlaufsliste für Discord ist unabhängig von der öffentlichen Seite.</small>
                   <div class="form-actions"><button type="submit" class="btn primary" disabled>Speichern</button></div>
+                </form>
+              </div>
+              <div class="card-block" id="element-card">
+                <h3>Element / Matrix (Now Playing)</h3>
+                <p class="hint">Matrix bietet keinen nativen Webhook mit Nachrichten-Bearbeitung. Die Anbindung läuft über die offizielle Client-Server-API und aktualisiert dieselbe Nachricht per <code>m.replace</code> in einem <strong>unverschlüsselten</strong> Raum.</p>
+                <form id="element-form" class="form">
+                  <label class="row">
+                    <input name="enabled" type="checkbox" />
+                    <span>Element-/Matrix-Musikmeldungen aktivieren</span>
+                  </label>
+                  <label>
+                    <span>Homeserver-URL</span>
+                    <input name="homeserver_url" type="url" autocomplete="off" spellcheck="false" placeholder="https://matrix.example.com" />
+                  </label>
+                  <label>
+                    <span>Interne Raum-ID</span>
+                    <input name="room_id" type="text" autocomplete="off" spellcheck="false" placeholder="!abcdef123456:matrix.org" />
+                    <small class="hint">In Element unter Raumeinstellungen &rarr; Erweitert &rarr; „Interne Raum-ID“ (beginnt mit <code>!</code>, kein Alias mit <code>#</code>).</small>
+                  </label>
+                  <label>
+                    <span>Access-Token</span>
+                    <input name="access_token" type="password" autocomplete="new-password" placeholder="••••••••" />
+                    <small class="hint" id="element-token-hint">Wird verschlüsselt gespeichert. Leer lassen, um das gespeicherte Token zu behalten (bei neuem Homeserver neu eingeben).</small>
+                  </label>
+                  <label class="row">
+                    <input name="live_enabled" type="checkbox" checked />
+                    <span>Eine gemeinsame Nachricht bei jedem Titelwechsel aktualisieren (m.replace)</span>
+                  </label>
+                  <label class="row">
+                    <input name="show_recent" type="checkbox" />
+                    <span>Die letzten fünf gespielten Titel in Element ergänzen</span>
+                  </label>
+                  <p class="hint" id="element-live-status" aria-live="polite"></p>
+                  <div class="form-actions">
+                    <button type="button" id="element-reset-live-btn" class="btn ghost" hidden>Live-Nachricht zurücksetzen</button>
+                    <button type="button" id="element-test-btn" class="btn ghost">Test senden</button>
+                    <button type="submit" class="btn primary">Speichern</button>
+                  </div>
                 </form>
               </div>
               <div class="card-block">

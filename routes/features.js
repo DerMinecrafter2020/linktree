@@ -38,6 +38,9 @@ router.patch('/features', endpoint(async (req, res) => {
   if ('private_until' in patch || 'discord_live' in patch || 'discord_recent' in patch) {
     require('../lib/discord').settingsChanged();
   }
+  if ('private_until' in patch) {
+    require('../lib/element').settingsChanged();
+  }
   await audit.log(req, 'features_update', 'profile', 1, { fields: Object.keys(patch) });
   return saved;
 }));
@@ -85,14 +88,15 @@ router.patch('/music/requests/:id', endpoint(async (req, res) => {
 }));
 
 router.get('/integrations', endpoint(async () => {
-  const [services, delivery, links] = await Promise.all([
+  const [services, delivery, elementDelivery, links] = await Promise.all([
     integrations.snapshot(),
     db.query('SELECT title, artist, sent_at, state, attempt, detail, retry_at FROM discord_delivery ORDER BY id DESC LIMIT 50'),
+    db.query('SELECT title, artist, sent_at, state, attempt, detail, retry_at FROM element_delivery ORDER BY id DESC LIMIT 50'),
     db.query(`SELECT l.title, h.checked_at, h.status, h.status_code, h.failures, h.notified
       FROM link_health h JOIN links l ON l.id = h.link_id WHERE l.deleted_at IS NULL
       ORDER BY h.failures DESC, h.checked_at DESC`),
   ]);
-  return { services, delivery: delivery.rows, links: links.rows };
+  return { services, delivery: delivery.rows, elementDelivery: elementDelivery.rows, links: links.rows };
 }));
 
 router.get('/trash', endpoint(async () => {

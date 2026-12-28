@@ -97,6 +97,11 @@
     saveAdminSettings: (settings) => post('/admin/settings', settings),
     testDiscordWebhook: () => post('/admin/settings/discord/test'),
 
+    getElementSettings: () => get('/admin/settings/element'),
+    saveElementSettings: (settings) => post('/admin/settings/element', settings),
+    testElementConnection: () => post('/admin/settings/element/test', {}),
+    resetElementLive: () => post('/admin/settings/element/reset-live', {}),
+
     getAlertSettings: () => get('/admin/alert-settings'),
     saveAlertSettings: (settings) => post('/admin/alert-settings', settings),
     getBotguardSettings: () => get('/admin/settings/botguard'),

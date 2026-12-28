@@ -229,7 +229,7 @@
   async function loadIntegrations() {
     try {
       const data = await api.getIntegrations();
-      const names = { spotify: 'Spotify', musicassistant: 'Music Assistant', navidrome: 'Navidrome', discord: 'Discord' };
+      const names = { spotify: 'Spotify', musicassistant: 'Music Assistant', navidrome: 'Navidrome', discord: 'Discord', element: 'Element / Matrix' };
       id('integrations-grid').replaceChildren(...data.services.map(service => {
         const card = element('div');
         const state = !service.enabled ? 'Deaktiviert' : !service.configured ? 'Einrichtung fehlt'
@@ -239,8 +239,12 @@
         return card;
       }));
       const labels = { sent: 'Gesendet', failed: 'Fehler', retry: 'Wiederholung' };
-      renderList('delivery-list', data.delivery.map(r => item([r.title, r.artist].filter(Boolean).join(' – '),
-        [time(r.sent_at), 'Versuch ' + r.attempt, r.detail, r.retry_at && 'Neuer Versuch ab ' + time(r.retry_at)].filter(Boolean).join(' · '),
+      const combined = [
+        ...(data.delivery || []).map(r => ({ ...r, channel: 'Discord' })),
+        ...(data.elementDelivery || []).map(r => ({ ...r, channel: 'Element' })),
+      ].sort((a, b) => Date.parse(b.sent_at) - Date.parse(a.sent_at)).slice(0, 50);
+      renderList('delivery-list', combined.map(r => item([r.title, r.artist].filter(Boolean).join(' – '),
+        [r.channel, time(r.sent_at), 'Versuch ' + r.attempt, r.detail, r.retry_at && 'Neuer Versuch ab ' + time(r.retry_at)].filter(Boolean).join(' · '),
         badge(labels[r.state], r.state === 'sent' ? 'ok' : r.state === 'retry' ? 'warning' : 'error'))), 'Noch keine Musikmeldungen.');
       const results = { ok: 'Erreichbar', skipped: 'Übersprungen', unreachable: 'Keine Antwort', error: 'Fehler' };
       renderList('health-list', data.links.map(r => item(r.title, [time(r.checked_at), r.status_code && 'HTTP ' + r.status_code,

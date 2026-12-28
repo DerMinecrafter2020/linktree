@@ -32,6 +32,9 @@ async function reset() {
   await db.query('DELETE FROM song_requests');
   await db.query('DELETE FROM discord_live');
   await db.query('DELETE FROM discord_delivery');
+  await db.query('DELETE FROM element_live');
+  await db.query('DELETE FROM element_delivery');
+  await db.query('DELETE FROM element_settings');
   await db.query('DELETE FROM s3_backup_settings');
   await db.query("UPDATE site_features SET options = '{}', wallpaper = NULL, wallpaper_version = NULL");
   await db.query('DELETE FROM profile WHERE id = 1');

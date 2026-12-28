@@ -699,9 +699,11 @@ async function finalizeApp() {
     setTimeout(syncInstagramIfDue, 60 * 1000);
     setInterval(syncInstagramIfDue, 60 * 60 * 1000);
 
-    // Discord Webhook initialisieren
+    // Discord Webhook & Element/Matrix initialisieren
     const { initDiscordWebhook } = require('./lib/discord');
     initDiscordWebhook();
+    const { initElementNotifier } = require('./lib/element');
+    initElementNotifier();
     require('./lib/link-monitor').start();
 
     // Namensliste der Dashboard Icons im Hintergrund laden (Icon-Erkennung fuer Links)

@@ -1732,6 +1732,41 @@
     }
   }
 
+  function renderElementSettings(s) {
+    const form = $('#element-form');
+    if (!form || !s) return;
+    form.enabled.checked = !!s.enabled;
+    form.homeserver_url.value = s.homeserver_url || '';
+    form.room_id.value = s.room_id || '';
+    form.access_token.value = '';
+    form.live_enabled.checked = s.live_enabled !== false;
+    form.show_recent.checked = !!s.show_recent;
+    form.show_recent.disabled = !form.live_enabled.checked;
+    const tokenHint = $('#element-token-hint');
+    if (tokenHint) {
+      tokenHint.textContent = s.has_token
+        ? 'Ein Token ist verschlüsselt gespeichert. Leer lassen, um es zu behalten (bei neuem Homeserver neu eingeben).'
+        : 'Access-Token eines eigenen Bot-Kontos (wird verschlüsselt in der Datenbank gespeichert).';
+    }
+    const liveStatus = $('#element-live-status');
+    if (liveStatus) {
+      liveStatus.textContent = s.has_live_message
+        ? 'Eine Live-Nachricht ist gespeichert und wird bei Änderungen aktualisiert.'
+        : (s.live_enabled !== false ? 'Beim nächsten laufenden Titel wird eine neue Live-Nachricht angelegt.' : 'Es wird bei jedem Titelwechsel eine neue Nachricht gesendet.');
+    }
+    const resetBtn = $('#element-reset-live-btn');
+    if (resetBtn) resetBtn.hidden = !s.has_live_message;
+  }
+
+  async function loadElementSettings() {
+    try {
+      const s = await window.api.getElementSettings();
+      renderElementSettings(s);
+    } catch (err) {
+      console.warn('[admin] Element-Settings konnten nicht geladen werden:', err.message);
+    }
+  }
+
   async function loadAdminStatus() {
     const statusText = $('#admin-status-text');
     try {
@@ -1832,6 +1867,7 @@
     loadDbInfo();
     loadServerInfo();
     loadDiscordSettings();
+    loadElementSettings();
 
     $('#discord-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1850,6 +1886,41 @@
       try {
         await window.api.testDiscordWebhook();
         toast('✅ Testnachricht an Discord gesendet');
+      } catch (err) { toast('Fehler: ' + err.message, true); }
+    });
+
+    const elementForm = $('#element-form');
+    elementForm?.live_enabled?.addEventListener('change', () => {
+      elementForm.show_recent.disabled = !elementForm.live_enabled.checked;
+    });
+    elementForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      try {
+        const saved = await window.api.saveElementSettings({
+          enabled: form.enabled.checked,
+          homeserver_url: form.homeserver_url.value.trim(),
+          room_id: form.room_id.value.trim(),
+          access_token: form.access_token.value.trim(),
+          live_enabled: form.live_enabled.checked,
+          show_recent: form.show_recent.checked,
+        });
+        renderElementSettings(saved);
+        toast('Element-Einstellungen gespeichert');
+      } catch (err) { toast('Fehler: ' + err.message, true); }
+    });
+    $('#element-test-btn')?.addEventListener('click', async () => {
+      try {
+        const res = await window.api.testElementConnection();
+        toast(res?.updated ? 'Element-Testnachricht aktualisiert' : 'Element-Testnachricht gesendet');
+        await loadElementSettings();
+      } catch (err) { toast('Fehler: ' + err.message, true); }
+    });
+    $('#element-reset-live-btn')?.addEventListener('click', async () => {
+      try {
+        const saved = await window.api.resetElementLive();
+        renderElementSettings(saved);
+        toast('Live-Nachricht zurückgesetzt – nächster Titel sendet neu');
       } catch (err) { toast('Fehler: ' + err.message, true); }
     });
 

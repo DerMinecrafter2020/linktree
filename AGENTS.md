@@ -86,10 +86,11 @@ lib/
   navidrome.js            Subsonic-API-Client inkl. Radiosender-Erkennung; saveSettings/getSettings (Anmeldedaten verschluesselt), testConnection/probeServer, fetchCoverArt (Cover-Proxy + Discord)
   musicassistant.js       Music-Assistant-API-Client inkl. testConnection (verstaendliche Fehler + code)
   discord.js              „Now Playing“-Discord-Webhook (Polling alle 10 s, Warteschlange mit Wiederholungen, Schutz vor Doppelmeldungen)
+  element.js              „Now Playing“ für Element/Matrix (Client-Server-API, optionales In-Place-Update per m.replace)
   analytics.js            User-Agent-/Länder-Parsing für Statistiken
 db/
   migrate.js              Führt db/migrations/*.sql der Reihe nach aus (Tabelle `migrations`)
-  migrations/NNN_*.sql    Schema-Migrationen (fortlaufend nummeriert, nie nachträglich ändern; zuletzt 032: s3_post_quantum)
+  migrations/NNN_*.sql    Schema-Migrationen (fortlaufend nummeriert, nie nachträglich ändern; zuletzt 033: element_matrix)
   seed.js / reset.js      Initialdaten / Datenbank leeren
 public/                   Statische Dateien (werden 1:1 ausgeliefert!)
   index.html, admin.html, login.html, setup.html, changelog.html, impressum.html, datenschutz.html …
@@ -379,6 +380,16 @@ und Navidrome schreiben Interpreten unterschiedlich); in den letzten 10 min Geme
 auf eine Quelle mit veraltetem Stand). Zuletzt gemeldeter Titel als JSON `{ key, at }` in `LAST_TRACK_FILE` (altes
 Format `Titel::Interpret::Album` wird noch gelesen). Navidrome-Cover ueber `lib/navidrome.fetchCoverArt()`, nicht per
 HTTP an den eigenen Server. Der Admin-Test (`sendDiscordWebhook`) gibt Discord-Fehler als 502 zurueck. Webhook-URL nie loggen.
+
+**Element / Matrix (`lib/element.js`, Karte in Admin > Einstellungen > Benachrichtigungen):**
+Nutzt die offizielle Matrix Client-Server-API (`PUT /_matrix/client/v3/rooms/{roomId}/send/m.room.message/{txnId}`),
+da Matrix keinen nativen editierbaren Webhook besitzt (nur **unverschlüsselte** Räume). Das Access-Token liegt
+verschlüsselt in `element_settings` (`access_token_encrypted`), wird nie zurückgegeben und bei einem Wechsel der
+Homeserver-URL neu angefordert. Im Live-Modus (`live_enabled`) wird bei Titel-/Pausenwechseln dieselbe Nachricht
+per `m.replace` aktualisiert (`element_live` speichert dazu den Ziel-Hash und die **ursprüngliche** `event_id` —
+nach Matrix-Spezifikation zeigen alle Edits auf das Original); optional mit den letzten fünf Titeln (`show_recent`).
+Bei `M_NOT_FOUND`/404 oder über „Live-Nachricht zurücksetzen“ wird neu angelegt. Respektiert den Privatmodus,
+protokolliert Versuche in `element_delivery` (30 Tage) und erscheint im Integrationsmonitor.
 
 **Zusatzfunktionen ab 4.1** werden im Admin in den bestehenden Tabs geladen (`onTabShown`).
 `routes/features.js` hängt als Unterrouter hinter `requireAdminSession`. Einstellungen in
