@@ -306,3 +306,45 @@ test('Element lädt Albumcover einmalig als mxc:// hoch und bettet es im Live-Up
   assert.match(sends[1]['m.new_content'].formatted_body, /<img src="mxc:\/\/matrix\.org\/CoverHash123"/);
   assert.match(sends[1]['m.new_content'].formatted_body, /data-mx-color="#d9a036"/);
 });
+
+test('Element sendTest meldet Deaktiviert/Privatmodus und setzt lastLiveKey zurück', async (t) => {
+  const { encrypt } = require('../lib/crypto');
+  const options = {};
+  const settings = {
+    enabled: false,
+    homeserver_url: 'https://127.0.0.1:8448',
+    room_id: '!fFB90t6d-VAAgixU-DtSnVdvxYOw6eglQzJ_GXmQGYg',
+    access_token_encrypted: encrypt('syt_test_token'),
+    live_enabled: true,
+    show_recent: false,
+  };
+  let savedEventId = null;
+  const bodies = [];
+  const track = { playing: true, paused: false, title: 'Echter Song', artist: 'Artist', source: 'spotify' };
+
+  db.query = async (sql, params) => {
+    if (sql.includes('FROM element_settings')) return { rows: [settings] };
+    if (sql.includes('FROM site_features')) return { rows: [{ options }] };
+    if (sql.includes('FROM element_live') && sql.startsWith('SELECT')) return { rows: savedEventId ? [{ event_id: savedEventId }] : [] };
+    if (sql.startsWith('INSERT INTO element_live')) savedEventId = params[1];
+    return { rows: [] };
+  };
+  activeTrackMock = track;
+  t.mock.method(global, 'fetch', async (_url, opts) => {
+    bodies.push(JSON.parse(opts.body));
+    return Response.json({ event_id: `$ev${bodies.length}` });
+  });
+
+  // Deaktiviert -> Test sendet trotzdem und meldet enabled: false, automatischer Tick sendet nichts
+  const testRes = await element.sendTest();
+  assert.equal(testRes.ok, true);
+  assert.equal(testRes.enabled, false);
+  await element.tick('https://links.example.test');
+  assert.equal(bodies.length, 1);
+
+  // Aktiviert -> automatischer Tick aktualisiert sofort (trotz vorherigem Test) mit dem echten Song
+  settings.enabled = true;
+  await element.tick('https://links.example.test');
+  assert.equal(bodies.length, 2);
+  assert.match(bodies[1]['m.new_content'].body, /Echter Song/);
+});

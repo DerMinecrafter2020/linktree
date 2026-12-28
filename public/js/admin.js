@@ -1912,7 +1912,10 @@
     $('#element-test-btn')?.addEventListener('click', async () => {
       try {
         const res = await window.api.testElementConnection();
-        toast(res?.updated ? 'Element-Testnachricht aktualisiert' : 'Element-Testnachricht gesendet');
+        let msg = res?.updated ? 'Element-Testnachricht aktualisiert' : 'Element-Testnachricht gesendet';
+        if (res?.enabled === false) msg += ' – Hinweis: Automatische Meldungen sind noch deaktiviert.';
+        else if (res?.private_mode) msg += ' – Hinweis: Privatmodus ist aktiv (automatische Meldungen pausiert).';
+        toast(msg, res?.enabled === false || Boolean(res?.private_mode));
         await loadElementSettings();
       } catch (err) { toast('Fehler: ' + err.message, true); }
     });
