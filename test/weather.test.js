@@ -89,7 +89,7 @@ test('Oberursel teilt Abrufe, aktualisiert nach 30 Minuten und begrenzt das Date
     return { ok: online, json: async () => current };
   });
   const [first, second] = await Promise.all([getWeather(), getWeather()]);
-  assert.deepEqual(first, { provider: 'openweather', time: now, localTime: '11:00', temperature: 0, condition: 'snow', day: true, refreshMs: 30 * minute });
+  assert.deepEqual(first, { provider: 'openweather', time: now, localTime: '11:00', fetchedAt: now, fetchedLocalTime: '11:00', temperature: 0, condition: 'snow', day: true, refreshMs: 30 * minute });
   assert.deepEqual(second, first);
   now += 29 * minute;
   assert.equal((await getWeather()).refreshMs, minute);
@@ -241,4 +241,30 @@ test('DWD ist ohne Schlüssel aktivierbar, Rundung erlaubt nur null oder eine Na
   for (const digits of [-1, 2, '0', false, null]) {
     await assert.rejects(weather.saveSettings({ provider: 'dwd', enabled: true, digits }), /Nachkommastellen/);
   }
+});
+
+test('Profilwetter aktualisiert zur halben und vollen Stunde und holt verspätete Daten nach', async t => {
+  const minute = 60000;
+  let now = Date.UTC(2027, 0, 2, 10, 29, 45);
+  t.mock.method(Date, 'now', () => now);
+  const current = { time: Date.UTC(2027, 0, 2, 10) / 1000, temperature_2m: 3, weather_code: 61, is_day: 1 };
+  const fetch = t.mock.method(global, 'fetch', async () => ({ ok: true, json: async () => ({ current }) }));
+  const read = () => weather.getWeather('openmeteo');
+  assert.equal((await read()).refreshMs, 15000);
+  now += 15000;
+  const delayed = await read();
+  assert.equal(delayed.localTime, '11:00');
+  assert.equal(delayed.fetchedLocalTime, '11:30');
+  assert.equal(delayed.refreshMs, 5 * minute);
+  now += 5 * minute;
+  current.time += 1800;
+  current.temperature_2m = 4;
+  const updated = await read();
+  assert.equal(updated.temperature, 4);
+  assert.equal(updated.refreshMs, 25 * minute);
+  now += 25 * minute;
+  assert.equal((await read()).refreshMs, 5 * minute);
+  now += 5 * minute;
+  assert.equal((await read()).refreshMs, 25 * minute);
+  assert.equal(fetch.mock.callCount(), 5);
 });

@@ -279,8 +279,33 @@
     } catch { /* noop */ }
   }
 
-  async function unlockAndOpen(link, event) {
-    event.preventDefault();
+  function openDestination(link, target, newTab) {
+    if (target === '#') return;
+    const dest = document.createElement('a');
+    dest.href = target;
+    if (newTab) {
+      dest.target = '_blank';
+      dest.rel = 'noopener noreferrer nofollow';
+    }
+    if (link.is_sponsored) dest.relList.add('sponsored');
+    trackClick(link);
+    dest.click();
+  }
+
+  function showAffiliateNotice(link, newTab) {
+    const dialog = $('#affiliate-dialog');
+    const proceed = $('#affiliate-continue');
+    if (dialog.open) return;
+    $('#affiliate-cancel').onclick = () => dialog.close();
+    proceed.onclick = () => {
+      dialog.close();
+      if (link.is_password_protected) unlockAndOpen(link, newTab);
+      else openDestination(link, safeUrl(link.url), newTab);
+    };
+    dialog.showModal();
+  }
+
+  function unlockAndOpen(link, newTab) {
     const dlg = $('#link-password-dialog');
     const input = $('#link-password-input');
     const error = $('#link-password-error');
@@ -312,12 +337,9 @@
       e.preventDefault();
       try {
         const res = await window.api.unlockLink(link.id, input.value);
+        if (signal.aborted || !dlg.open) return;
         close();
-        const target = safeUrl(res.url);
-        if (target === '#') return;
-        trackClick(link);
-        if (link.open_new !== false) window.open(target, '_blank', 'noopener,noreferrer');
-        else window.location.href = target;
+        openDestination(link, safeUrl(res.url), newTab);
       } catch (err) {
         // 429 (zu viele Versuche) nicht als "Falsches Passwort" anzeigen
         error.textContent = err.status === 429 ? err.message : t('pw.wrong');
@@ -331,17 +353,32 @@
 
   function buildLinkRow(link) {
     const href = safeUrl(link.url);
-    const a = el('a', 'link');
-    a.href = href;
-    if (link.open_new !== false && href !== '#') {
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer nofollow';
-    }
-    if (link.is_password_protected) {
-      a.addEventListener('click', (e) => unlockAndOpen(link, e));
+    const newTab = link.open_new !== false;
+    const a = el(link.is_sponsored ? 'button' : 'a', 'link');
+    if (link.is_sponsored) {
+      // Erst nach der Bestätigung ein navigierbares Ziel anbieten.
+      a.type = 'button';
+      a.classList.add('link-sponsored');
+      a.setAttribute('aria-haspopup', 'dialog');
+      a.setAttribute('aria-controls', 'affiliate-dialog');
+      a.addEventListener('click', e => showAffiliateNotice(link, newTab || e.ctrlKey || e.metaKey));
+      a.addEventListener('auxclick', e => {
+        if (e.button === 1) showAffiliateNotice(link, true);
+      });
     } else {
-      // Klicks tracken
-      a.addEventListener('click', () => trackClick(link));
+      a.href = href;
+      if (newTab && href !== '#') {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer nofollow';
+      }
+      if (link.is_password_protected) {
+        a.addEventListener('click', e => {
+          e.preventDefault();
+          unlockAndOpen(link, newTab);
+        });
+      } else {
+        a.addEventListener('click', () => trackClick(link));
+      }
     }
 
     const top = el('span', 'link-top');
@@ -398,16 +435,21 @@
       return;
     }
 
+    const sponsored = el('div', 'link-group sponsored-links');
     const categories = new Map();
     const none = Symbol('none');
     for (const link of active) {
+      if (link.is_sponsored) {
+        sponsored.appendChild(buildLinkRow(link));
+        continue;
+      }
       const key = link.category_id || none;
       if (!categories.has(key)) categories.set(key, []);
       categories.get(key).push(link);
     }
 
     const ordered = state.categories || [];
-    const catById = new Map(ordered.map(c => [c.id, c]));
+    if (sponsored.childElementCount) nav.appendChild(sponsored);
     const sectionFor = (cat) => {
       const section = el('div', 'link-group');
       section.appendChild(el('h3', 'link-group-title', cat.name));

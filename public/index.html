@@ -45,6 +45,15 @@
       <feComponentTransfer><feFuncA type="linear" slope="4" intercept="0" /></feComponentTransfer>
     </filter>
   </svg>
+  <dialog id="affiliate-dialog" class="dialog" aria-labelledby="affiliate-title" aria-describedby="affiliate-note">
+    <h3 id="affiliate-title" data-i18n="affiliate.title">Hinweis zum Affiliate-Link</h3>
+    <p id="affiliate-note" data-i18n="affiliate.note">Wenn du über diesen Link etwas kaufst, erhalte ich eine kleine Provision. Für dich entstehen keine Mehrkosten.</p>
+    <div class="form-actions">
+      <button type="button" class="btn ghost" id="affiliate-cancel" data-i18n="common.cancel" autofocus>Abbrechen</button>
+      <button type="button" class="btn primary" id="affiliate-continue" data-i18n="affiliate.continue">Weiter</button>
+    </div>
+  </dialog>
+
   <!-- Passwort-Dialog für geschützte Links -->
   <dialog id="link-password-dialog" class="dialog password-dialog">
     <form method="dialog" class="form">
@@ -148,7 +157,7 @@
 
     <footer class="footer">
       <span class="dot"></span>
-      <span>made with <span class="heart">♥</span> · <span class="year">__CURRENT_YEAR__</span> · <a href="/changelog.html" class="footer-link footer-version" title="Changelog – was ist neu?" data-i18n-attr="title:footer.changelog">v4.9.0</a></span>
+      <span>made with <span class="heart">♥</span> · <span class="year">__CURRENT_YEAR__</span> · <a href="/changelog.html" class="footer-link footer-version" title="Changelog – was ist neu?" data-i18n-attr="title:footer.changelog">v4.10.0</a></span>
       <div style="margin-top: 10px; font-size: 0.85em; display: flex; gap: 15px; justify-content: center;">
         <a href="/impressum.html" class="footer-link" data-i18n="footer.imprint">Impressum</a>
         <a href="/datenschutz.html" class="footer-link" data-i18n="footer.privacy">Datenschutz</a>

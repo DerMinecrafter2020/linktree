@@ -495,6 +495,7 @@
       el('div', { class: 'link-info' },
         el('div', { class: 'title' },
           el('span', { text: link.title || '' }),
+          link.is_sponsored ? el('span', { class: 'badge warn', text: 'Affiliate' }) : null,
           el('span', { class: `badge ${badgeCls}`, text: expired ? 'abgelaufen' : (link.is_active ? 'aktiv' : 'inaktiv') })
         ),
         el('div', { class: 'sub', text: link.display_url || link.url || '' }),
@@ -784,12 +785,14 @@
       setMultiSelectValues(form.visible_weekdays, link.visible_weekdays);
       form.is_active.checked = link.is_active !== false;
       form.open_new.checked = link.open_new !== false;
+      form.is_sponsored.checked = link.is_sponsored === true;
       form.admin_only.checked = link.admin_only === true;
       form.dataset.id = link.id;
     } else {
       delete form.dataset.id;
       form.is_active.checked = true;
       form.open_new.checked = true;
+      form.is_sponsored.checked = false;
       form.admin_only.checked = false;
       setMultiSelectValues(form.visible_weekdays, []);
     }
@@ -858,6 +861,7 @@
         icon: sanitizeIconField(form.icon.value),
         is_active: form.is_active.checked,
         open_new: form.open_new.checked,
+        is_sponsored: form.is_sponsored.checked,
         admin_only: form.admin_only.checked,
         meta_description: safeText(form.meta_description.value, 280),
         admin_note: safeText(form.admin_note.value, 280),

@@ -106,7 +106,7 @@
   --radius-lg: var(--md-shape-lg);
 }
 
-/* Weitere Themes (Midnight, Sunset, Hell, Windows 11, Liquid Glass): css/themes.css */
+/* Weitere Themes (Midnight, Sunset, Hell): css/themes.css */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { min-height: 100%; }
@@ -2081,39 +2081,6 @@ input[type="checkbox"] {
   .monitor-legend { justify-content: flex-start; }
   .monitor-chart canvas { height: 210px; }
 }
-
-/* ---------- Theme-spezifische Details ---------- */
-/* Windows 11: Auswahl in der Navigation mit Akzent-Strich links (wie in den Einstellungen) */
-:root[data-theme="win11"] .side-btn.active {
-  background: rgba(255, 255, 255, 0.0605);
-  color: var(--md-on-surface);
-  font-weight: 600;
-}
-:root[data-theme="win11"] .side-btn.active::after {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 50%;
-  width: 3px;
-  height: 16px;
-  margin-top: -8px;
-  border-radius: 2px;
-  background: var(--md-primary);
-}
-:root[data-theme="win11"] .side-btn:hover:not(.active) { background: rgba(255, 255, 255, 0.0605); }
-:root[data-theme="win11"] .btn:not(.primary):not(.ghost):not(.danger) {
-  background: rgba(255, 255, 255, 0.0605);
-  border-color: rgba(255, 255, 255, 0.0698);
-  color: var(--md-on-surface);
-}
-/* Liquid Glass: Glas-Buttons mit Lichtkante */
-:root[data-theme="glass"] .btn:not(.primary):not(.ghost):not(.danger) {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.22);
-  color: var(--md-on-surface);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-:root[data-theme="glass"] .side-btn.active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
 
 /* ---------- Kontaktformular (Einstellungen) ---------- */
 .card-block .contact-status {

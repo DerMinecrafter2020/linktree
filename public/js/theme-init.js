@@ -17,8 +17,6 @@
     { id: 'midnight', label: 'Midnight', hint: 'Material 3, blau' },
     { id: 'sunset', label: 'Sunset', hint: 'Material 3, orange' },
     { id: 'light', label: 'Hell', hint: 'Material 3, hell' },
-    { id: 'win11', label: 'Windows 11', hint: 'Mica & Fluent' },
-    { id: 'glass', label: 'Liquid Glass', hint: 'Glas auf Farbe' }
   ];
   var IDS = THEMES.map(function (t) { return t.id; });
 
@@ -92,6 +90,7 @@
   }
 
   var stored = read();
+  if (stored && !isTheme(stored)) write(null);
   if (visitorChoiceAllowed() && isTheme(stored)) apply(stored);
   else if (scope === 'public') apply(defaultTheme());
 

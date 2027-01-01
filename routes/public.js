@@ -394,14 +394,15 @@ router.get('/links', requirePublicProfile, async (req, res, next) => {
   try {
     const { rows } = await db.query(`
       SELECT l.id, l.title, l.subtitle, l.url, l.display_url, l.icon, l.position,
-             l.open_new, l.meta_description, l.slug, ${visibilityColumns('l')},
+             l.open_new, l.is_sponsored, l.meta_description, l.slug, ${visibilityColumns('l')},
              l.category_id, c.name AS category_name, c.position AS category_position,
              l.tile_photo IS NOT NULL AND l.password_hash IS NULL AS has_photo,
              l.password_hash IS NOT NULL AS is_password_protected
       FROM links l
       LEFT JOIN link_categories c ON c.id = l.category_id
       WHERE l.is_active = true
-      ORDER BY c.position ASC NULLS FIRST, c.name ASC, l.position ASC, l.created_at ASC
+      ORDER BY l.is_sponsored DESC, CASE WHEN l.is_sponsored THEN l.position END,
+               c.position ASC NULLS FIRST, c.name ASC, l.position ASC, l.created_at ASC
     `);
     const nowBerlin = getNowInBerlin();
     const isAdmin = isAdminRequest(req);
@@ -652,13 +653,14 @@ router.get('/public/links', rateLimitApiKey, requireApiKey, async (req, res, nex
   try {
     const { rows } = await db.query(`
       SELECT l.id, l.title, l.subtitle, l.url, l.display_url, l.icon, l.position,
-             l.open_new, l.meta_description, l.slug, ${visibilityColumns('l')},
+             l.open_new, l.is_sponsored, l.meta_description, l.slug, ${visibilityColumns('l')},
              l.category_id, c.name AS category_name,
              l.password_hash IS NOT NULL AS is_password_protected
       FROM links l
       LEFT JOIN link_categories c ON c.id = l.category_id
       WHERE l.is_active = true
-      ORDER BY c.position ASC NULLS FIRST, c.name ASC, l.position ASC, l.created_at ASC
+      ORDER BY l.is_sponsored DESC, CASE WHEN l.is_sponsored THEN l.position END,
+               c.position ASC NULLS FIRST, c.name ASC, l.position ASC, l.created_at ASC
     `);
     const nowBerlin = getNowInBerlin();
     const visible = rows.filter(l => isLinkVisible(l, nowBerlin));

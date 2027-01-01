@@ -9,8 +9,6 @@
 
    Material-Tokens (Bedeutung, Standard in styles.css/admin.css):
      --ow-page-bg          Seitenhintergrund (Farbe oder Verlauf)
-     --ow-wallpaper        Optionales Hintergrundbild der festen Aurora-Ebene
-     --ow-avatar-bg        Verlauf hinter den Initialen auf der Profilseite
      --ow-blob-1..3        Farben der weichen Hintergrund-Flaechen (Startseite)
      --ow-aurora-opacity   Deckkraft dieser Flaechen
      --ow-card-bg          Hauptkarte (Startseite) / Karten im Admin
@@ -18,7 +16,7 @@
      --ow-card-ring        Innenrand/Lichtkante (inset box-shadow)
      --ow-card-shadow      Schatten der Karten
      --ow-card-radius      Ecken der Karten
-     --ow-sheen            Lichtreflex ueber der Karte (Verlauf oder none)
+     --ow-header           Motiv hinter dem Profilbild
      --ow-tile-*           Link-Kacheln (bg, hover-bg, ring, radius, hover-radius, hover-transform)
      --ow-icon-bg/-radius  Icon-Kachel in Links
      --ow-player-bg/-radius Now-Playing-Karte
@@ -38,7 +36,6 @@
   --md-on-secondary: #253140;
   --md-secondary-container: #3b4858;
   --md-on-secondary-container: #d7e3f7;
-  --md-tertiary: #d6bee4;
   --md-on-tertiary: #3b2948;
   --md-tertiary-container: #523f5f;
   --md-on-tertiary-container: #f2daff;
@@ -57,7 +54,22 @@
   --md-inverse-surface: #e1e2e8;
   --md-inverse-on-surface: #2e3135;
   --md-inverse-primary: #0061a4;
-  --ow-theme-color: #0c0e12;
+  --ow-theme-color: #080f21;
+  --ow-page-bg: radial-gradient(ellipse at 50% 10%, #123964, #080f21 74%);
+  --ow-card-bg: #0e1b31;
+  --ow-tile-bg: #162a46;
+  --ow-icon-bg: #224567;
+  --ow-player-bg: #153453;
+  --ow-card-radius: 22px;
+  --ow-tile-radius: 13px;
+  --md-tertiary: #89e8da;
+  --ow-header:
+    radial-gradient(circle at 79% 26%, #203e74 13px, transparent 14px),
+    radial-gradient(circle at 78% 30%, #cef8ff 15px, transparent 16px),
+    radial-gradient(circle at 78% 30%, #70e7ff59, transparent 56px),
+    radial-gradient(circle, #dcfaff 1px, transparent 1.5px) 7px 14px / 89px 53px,
+    radial-gradient(circle, #c0dcff99 .7px, transparent 1.2px) 0 0 / 47px 37px,
+    linear-gradient(155deg, #102140, #203e74 58%, #146476);
 }
 
 /* ---------- Sunset (oranger Seed) ---------- */
@@ -70,7 +82,6 @@
   --md-on-secondary: #422b1b;
   --md-secondary-container: #5b4131;
   --md-on-secondary-container: #ffdcc5;
-  --md-tertiary: #cac98e;
   --md-on-tertiary: #323205;
   --md-tertiary-container: #484a1b;
   --md-on-tertiary-container: #e7e5a8;
@@ -89,12 +100,28 @@
   --md-inverse-surface: #f0dfd7;
   --md-inverse-on-surface: #382e29;
   --md-inverse-primary: #8e4e14;
-  --ow-theme-color: #140d08;
+  --ow-theme-color: #1a101a;
+  --ow-page-bg: radial-gradient(ellipse at 46% 0%, #643345, #1a101a 74%);
+  --ow-card-bg: #281b24;
+  --ow-tile-bg: #3b2630;
+  --ow-player-bg: #4a2a33;
+  --ow-card-radius: 32px;
+  --ow-tile-radius: 22px;
+  --ow-icon-bg: #693748;
+  --ow-icon-radius: 50%;
+  --md-tertiary: #ffacc7;
+  --ow-header:
+    radial-gradient(ellipse 60% 76% at 106% 115%, #542338 98%, transparent 100%),
+    radial-gradient(ellipse 75% 78% at -10% 118%, #79334b 98%, transparent 100%),
+    radial-gradient(ellipse 66% 70% at 87% 124%, #a34a55 98%, transparent 100%),
+    radial-gradient(circle at 76% 42%, #ffe1a1 20px, #ffbf6666 21px, transparent 65px),
+    linear-gradient(172deg, #753459 3%, #eb7666 49%, #ffbf76 74%);
 }
 
 /* ---------- Hell (M3 Light, violetter Seed) ---------- */
 :root[data-theme="light"] {
   color-scheme: light;
+  --ow-sponsored: #804600;
   --md-primary: #6750a4;
   --md-on-primary: #ffffff;
   --md-primary-container: #eaddff;
@@ -136,477 +163,25 @@
   --md-elevation-2: 0 1px 2px rgba(0, 0, 0, 0.12), 0 2px 6px 2px rgba(0, 0, 0, 0.08);
   --md-elevation-3: 0 4px 8px 3px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.12);
 
-  --ow-page-bg: var(--md-surface-container);
+  --ow-page-bg: radial-gradient(ellipse at 25% 0%, #e5dcff, transparent 62%), linear-gradient(120deg, #faf9ff, #ecf4ff);
+  --ow-header:
+    radial-gradient(ellipse 45% 120% at 6% -35%, #c4b5fd 99%, transparent 100%),
+    radial-gradient(ellipse 41% 115% at 98% -45%, #ffd5e4 99%, transparent 100%),
+    radial-gradient(ellipse 42% 100% at 80% 126%, #c2e6fb 99%, transparent 100%),
+    linear-gradient(115deg, #efe2ff, #d3ceff);
+  --ow-icon-radius: 50%;
   --ow-card-bg: var(--md-surface-container-lowest);
   --ow-card-shadow: var(--md-elevation-2);
-  --ow-tile-bg: var(--md-surface-container-low);
+  --ow-tile-bg: #f7f6fe;
   --ow-tile-hover-bg: var(--md-surface-container-high);
   --ow-tile-ring: inset 0 0 0 1px var(--md-outline-variant);
   --ow-icon-bg: var(--md-primary);
   --ow-icon-color-bg: var(--md-surface-container-lowest);
   --ow-icon-color-fg: var(--md-primary);
   --ow-icon-color-ring: inset 0 0 0 1px var(--md-outline-variant);
-  --ow-player-bg: var(--md-surface-container);
-  --ow-aurora-opacity: 0.55;
+  --ow-player-bg: #eeeaff;
+  --ow-aurora-opacity: 0.32;
   --ow-theme-color: #f3edf7;
-}
-
-/* ---------- Windows 11 (Mica, Fluent 2, dunkel) ---------- */
-:root[data-theme="win11"] {
-  --md-primary: #72d3ff;
-  --md-on-primary: #00263a;
-  --md-primary-container: #004a6e;
-  --md-on-primary-container: #c7e9ff;
-  --md-secondary: #d0d6de;
-  --md-on-secondary: #1f2328;
-  --md-secondary-container: rgba(255, 255, 255, 0.0837);
-  --md-on-secondary-container: #ffffff;
-  --md-tertiary: #b9a8ff;
-  --md-on-tertiary: #24145e;
-  --md-tertiary-container: #3d2f7a;
-  --md-on-tertiary-container: #e6deff;
-  --md-error: #ff99a4;
-  --md-on-error: #5a0010;
-  --md-error-container: #6b1220;
-  --md-on-error-container: #ffdadd;
-  --md-surface: #1c222c;
-  --md-surface-dim: #1c1c1c;
-  --md-surface-bright: #3a3a3a;
-  --md-surface-container-lowest: #1a1a1a;
-  --md-surface-container-low: #242b36;
-  --md-surface-container: rgba(255, 255, 255, 0.05);
-  --md-surface-container-high: rgba(255, 255, 255, 0.0605);
-  --md-surface-container-highest: rgba(255, 255, 255, 0.0837);
-  --md-on-surface: #ffffff;
-  --md-on-surface-variant: #c1ccda;
-  --md-outline: #8a8a8a;
-  --md-outline-variant: rgba(214, 235, 255, 0.14);
-  --md-inverse-surface: #f3f3f3;
-  --md-inverse-on-surface: #1f1f1f;
-  --md-inverse-primary: #005fb8;
-  --md-success: #6ccb5f;
-  --md-success-container: #1f3d1a;
-  --md-warning: #fce100;
-  --md-warning-container: #433519;
-
-  --md-shape-xs: 4px;
-  --md-shape-sm: 4px;
-  --md-shape-md: 6px;
-  --md-shape-lg: 8px;
-  --md-shape-xl: 8px;
-  --md-ease: cubic-bezier(0, 0, 0, 1);
-  --md-ease-emphasized: cubic-bezier(0.1, 0.9, 0.2, 1);
-  --md-elevation-1: 0 2px 4px rgba(0, 0, 0, 0.26);
-  --md-elevation-2: 0 4px 8px rgba(0, 0, 0, 0.26);
-  --md-elevation-3: 0 8px 16px rgba(0, 0, 0, 0.26), 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --md-font: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
-
-  --ow-theme-color: #071638;
-  --ow-wallpaper: url("../images/bloom.webp");
-  --ow-blob-1: #1667d8;
-  --ow-blob-2: #3a5bd9;
-  --ow-blob-3: #0f87c9;
-  --ow-aurora-opacity: 0.5;
-  --ow-page-bg: radial-gradient(ellipse at 30% 90%, #104b96, var(--ow-theme-color) 76%);
-  --ow-card-bg: rgba(25, 30, 39, 0.92);
-  --ow-card-backdrop: blur(40px) saturate(115%);
-  --ow-card-ring: inset 0 0 0 1px rgba(223, 239, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.28);
-  --ow-card-shadow: 0 24px 60px rgba(0, 6, 24, 0.42), 0 3px 12px rgba(0, 0, 0, 0.18);
-  --ow-card-radius: 12px;
-  --ow-tile-bg: rgba(236, 245, 255, 0.065);
-  --ow-tile-hover-bg: rgba(236, 245, 255, 0.092);
-  --ow-tile-ring: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.2);
-  --ow-tile-radius: 6px;
-  --ow-tile-hover-radius: 6px;
-  --ow-icon-bg: transparent;
-  --ow-icon-radius: 6px;
-  --ow-player-bg: linear-gradient(110deg, #163961, #213049 56%, #28324a);
-  --ow-player-radius: 8px;
-  --ow-btn-radius: 5px;
-  --ow-nav-radius: 4px;
-  --ow-overlay-bg: rgba(34, 40, 51, 0.93);
-  --ow-overlay-backdrop: blur(24px) saturate(140%);
-  --ow-sidebar-bg: var(--ow-card-bg);
-  --ow-sidebar-backdrop: var(--ow-card-backdrop);
-  --ow-avatar-bg: linear-gradient(140deg, #119ee0, #085ebd 65%, #103d9c);
-}
-
-/* ---------- Liquid Glass (durchscheinendes Glas auf farbigem Hintergrund) ---------- */
-:root[data-theme="glass"] {
-  --md-primary: #a9f4ff;
-  --md-on-primary: #00253f;
-  --md-primary-container: rgba(120, 180, 255, 0.28);
-  --md-on-primary-container: #ffffff;
-  --md-secondary: #dfe3ff;
-  --md-on-secondary: #1b1f3a;
-  --md-secondary-container: rgba(255, 255, 255, 0.16);
-  --md-on-secondary-container: #ffffff;
-  --md-tertiary: #ffd3f2;
-  --md-on-tertiary: #4a0d2f;
-  --md-tertiary-container: rgba(255, 130, 200, 0.26);
-  --md-on-tertiary-container: #ffffff;
-  --md-error: #ffb4ab;
-  --md-on-error: #690005;
-  --md-error-container: rgba(255, 90, 90, 0.3);
-  --md-on-error-container: #ffffff;
-  --md-surface: #141e36;
-  --md-surface-dim: #0a152c;
-  --md-surface-bright: #2a3656;
-  --md-surface-container-lowest: #0a1429;
-  --md-surface-container-low: #202e48;
-  --md-surface-container: rgba(255, 255, 255, 0.1);
-  --md-surface-container-high: rgba(255, 255, 255, 0.13);
-  --md-surface-container-highest: rgba(255, 255, 255, 0.17);
-  --md-on-surface: #ffffff;
-  --md-on-surface-variant: #e1e9fa;
-  --md-outline: #b7c8df;
-  --md-outline-variant: rgba(255, 255, 255, 0.2);
-  --md-inverse-surface: #f4f4ff;
-  --md-inverse-on-surface: #1d1b33;
-  --md-inverse-primary: #0060b0;
-  --md-success: #a6f0b0;
-  --md-success-container: rgba(80, 220, 120, 0.25);
-  --md-on-success-container: #ffffff;
-  --md-warning: #ffe08a;
-  --md-warning-container: rgba(255, 200, 60, 0.25);
-  --md-on-warning-container: #ffffff;
-
-  --md-shape-md: 16px;
-  --md-shape-lg: 22px;
-  --md-shape-xl: 34px;
-  --md-elevation-1: 0 4px 16px rgba(10, 5, 40, 0.18);
-  --md-elevation-2: 0 8px 28px rgba(10, 5, 40, 0.24);
-  --md-elevation-3: 0 18px 50px rgba(10, 5, 40, 0.35);
-  --md-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, Roboto, sans-serif;
-
-  --ow-theme-color: #0c1933;
-  --ow-wallpaper: url("../images/liquid.webp");
-  --ow-blob-1: #00adcb;
-  --ow-blob-2: #7e94ff;
-  --ow-blob-3: #ca88e4;
-  --ow-aurora-opacity: 0.6;
-  --ow-page-bg: linear-gradient(140deg, #123f54, var(--ow-theme-color) 48%, #412455);
-  --ow-card-bg: rgba(12, 24, 50, 0.78);
-  --ow-card-backdrop: blur(24px) saturate(132%);
-  --ow-card-ring: inset 0 1px 0 rgba(255, 255, 255, 0.44), inset 0 0 0 1px var(--md-outline-variant);
-  --ow-card-shadow: 0 20px 50px rgba(3, 10, 38, 0.35);
-  --ow-card-radius: 32px;
-  --ow-sheen: linear-gradient(140deg, rgba(255, 255, 255, 0.1), transparent 260px);
-  /* Licht an der Oberkante und eine zweite, schmalere Reflexion am unteren Rand. */
-  --ow-glint: linear-gradient(160deg, rgba(255, 255, 255, 0.15), transparent 45%, rgba(208, 236, 255, 0.06));
-  --ow-tile-bg: var(--ow-glint), rgba(15, 30, 58, 0.56);
-  --ow-tile-hover-bg: var(--ow-glint), rgba(28, 50, 88, 0.66);
-  --ow-tile-ring:
-    inset 0 1px 1px rgba(255, 255, 255, 0.68),
-    inset 0 -1px 1px rgba(190, 228, 255, 0.34),
-    inset 0 0 0 1px rgba(224, 242, 255, 0.18),
-    inset 0 0 12px rgba(183, 217, 255, 0.09),
-    0 5px 16px rgba(2, 8, 29, 0.18);
-  --ow-tile-radius: 32px;
-  --ow-tile-hover-radius: 32px;
-  --ow-tile-hover-transform: translateY(-2px);
-  --ow-icon-bg: rgba(232, 247, 255, 0.12);
-  --ow-icon-radius: 50%;
-  --ow-player-bg: var(--ow-glint), rgba(8, 22, 46, 0.63);
-  --ow-player-radius: 28px;
-  --ow-overlay-bg: rgba(19, 32, 57, 0.88);
-  --ow-overlay-backdrop: blur(28px) saturate(140%);
-  --ow-sidebar-bg: var(--ow-card-bg);
-  --ow-sidebar-backdrop: var(--ow-card-backdrop);
-  --ow-avatar-bg: linear-gradient(145deg, #317d99, #2c426e 54%, #71518e);
-  --ow-avatar-ring: conic-gradient(from 25deg, #c0e8ff, #738da8, #fed3ff, #907ecf, #a5faff, #4a7996, #fff, #c0e8ff);
-  --ow-text-shadow: 0 1px 5px rgba(0, 10, 37, 0.75);
-}
-
-/* Beide Motive sitzen auf der vorhandenen festen Hintergrundebene. So bleibt
-   der Ausschnitt auch bei langen Linklisten und auf iOS am Fenster ausgerichtet. */
-:root:is([data-theme="glass"], [data-theme="win11"]) .aurora {
-  background: var(--ow-wallpaper) center / cover no-repeat;
-  filter: none;
-  opacity: 1;
-}
-:root:is([data-theme="glass"], [data-theme="win11"]) .blob { display: none; }
-
-/* Nur die Profilseite. Unterseiten, Login und Admin behalten ihr eigenes Layout. */
-:root:is([data-theme="glass"], [data-theme="win11"]) .home {
-  letter-spacing: 0;
-
-  & .avatar-ring { animation: none; }
-  & .avatar-ring::after { display: none; }
-  & .avatar:not(.has-image) {
-    background: var(--ow-avatar-bg);
-    font-weight: 600;
-  }
-  & .name {
-    line-height: 1.2;
-    letter-spacing: -0.035em;
-    font-weight: 650;
-  }
-  & .profile :is(.name, .handle, .bio) {
-    max-width: 100%;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  /* Profil und Ruhehinweis umbrechen, nur laufende Titel scrollen lassen. */
-  & :is(.profile, .np-player.idle) .marquee-inner {
-    white-space: normal;
-    animation: none;
-    padding: 0;
-  }
-  & .np-info { text-align: left; }
-  & :is(.np-title-row, .np-extra) { justify-content: flex-start; }
-  & .np-title, & .link-title, & .link-group-title {
-    font-weight: 600;
-    letter-spacing: 0;
-  }
-  & .np-turntable-wrap {
-    width: clamp(72px, 20vw, 88px);
-    height: clamp(72px, 20vw, 88px);
-  }
-  & .np-progress-line { margin-top: 5px; height: 18px; }
-  & .np-waveform-base .np-wave-bar { background: color-mix(in srgb, currentColor 38%, transparent); }
-  & .np-player.idle .np-turntable-wrap { width: 48px; height: 48px; }
-  & .np-player.idle .np-tonearm { display: none; }
-  & .np-player.idle :is(.np-title, .np-artist) { white-space: normal; }
-  & .np-player.idle .np-artist { font-size: 13px; line-height: 18px; }
-  & .np-player.idle .placeholder {
-    font-size: 0;
-    color: var(--md-primary);
-    opacity: 1;
-  }
-  & .np-player.idle .placeholder::before {
-    content: "♫";
-    display: grid;
-    place-items: center;
-    font-size: 24px;
-    background: none;
-  }
-  & .link-sub { font-size: 13px; line-height: 18px; letter-spacing: 0; }
-  & .link-group-title { overflow-wrap: anywhere; }
-  & .link-arrow {
-    width: 9px;
-    height: 9px;
-    margin-right: 5px;
-    font-size: 0;
-    border: solid currentColor;
-    border-width: 1.6px 1.6px 0 0;
-    rotate: 45deg;
-  }
-  & .link:hover .link-arrow { transform: none; }
-  & .footer { letter-spacing: 0; }
-  & .dot { display: none; }
-}
-
-/* Fluent: Profilkopf mit Aktionen, darunter Player und gruppierte Links. */
-:root[data-theme="win11"] .home {
-  & .card {
-    width: min(600px, 100%);
-    padding: clamp(18px, 4vw, 32px);
-    border-radius: var(--ow-card-radius);
-  }
-  & .profile {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    align-content: center;
-    column-gap: 20px;
-    text-align: left;
-    margin-bottom: 24px;
-  }
-  & .avatar-wrap {
-    grid-area: 1 / 1 / 4 / 2;
-    width: 84px;
-    height: 84px;
-    margin: 0;
-  }
-  & .avatar-ring { inset: 0; background: var(--md-outline-variant); }
-  & .avatar { font-size: 30px; transform: scale(0.96); }
-  & .name { font-size: 25px; align-self: end; }
-  & .profile :is(.name, .handle, .bio) { grid-column: 2; }
-  & .bio { margin-top: 5px; align-self: start; }
-  & .profile-actions { grid-area: 1 / 3 / 4 / 4; margin: 0; gap: 5px; }
-  & .card:has(.admin-shortcut:not([hidden])) .profile { margin-right: 38px; }
-  & :is(.profile-action, .lang-switch, .theme-picker-btn) {
-    border-radius: var(--ow-btn-radius);
-    box-shadow: var(--ow-tile-ring);
-  }
-  & .profile-action svg { width: 18px; height: 18px; }
-  & .lang-switch-btn { border-radius: var(--md-shape-xs); }
-  & .lang-switch-btn[aria-pressed="true"] { color: var(--md-on-primary); background: var(--md-primary); }
-  & .theme-swatch { border-radius: var(--md-shape-xs); }
-  & .np-player { padding: 14px; gap: 18px; }
-  & .np-turntable-base { border-radius: var(--ow-tile-radius); }
-  & .link-group { gap: 5px; }
-  & .link-group-title {
-    display: flex;
-    align-items: center;
-    margin: 6px 0;
-    font-size: 16px;
-    color: var(--md-on-surface);
-  }
-  & .link-group-title::before {
-    content: "";
-    width: 3px;
-    height: 16px;
-    margin-right: 9px;
-    flex-shrink: 0;
-    border-radius: var(--md-shape-xs);
-    background: var(--md-primary);
-  }
-  & .link { padding-block: 9px; min-height: 58px; }
-  & .link-title { font-size: 15px; line-height: 21px; }
-  & .link-arrow { width: 8px; height: 8px; }
-  & .footer { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--md-outline-variant); }
-}
-
-/* Liquid Glass: Profil frei vor dem Motiv, eigene Glasflaechen fuer die Bedienung. */
-:root[data-theme="glass"] .home {
-  & .aurora::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, transparent, var(--ow-theme-color) 45% 55%, transparent);
-    opacity: 0.62;
-  }
-  & .card {
-    width: min(516px, 100%);
-    padding: 32px 12px 12px;
-    background: none;
-    box-shadow: none;
-    overflow: visible;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  & .card::before { display: none; }
-  & :is(.profile, .link-group-title, .footer) { text-shadow: var(--ow-text-shadow); }
-  & .avatar-wrap { width: 104px; height: 104px; margin-bottom: 20px; }
-  & .avatar-ring {
-    background: var(--ow-avatar-ring);
-    box-shadow: var(--ow-tile-ring), var(--md-elevation-2);
-  }
-  & .avatar { transform: none; box-shadow: 0 0 0 2px var(--md-surface); }
-  & .name { font-size: clamp(26px, 5vw, 30px); }
-  & .handle { margin-top: 4px; font-size: 15px; }
-  & .profile .bio { margin-top: 8px; max-width: min(40ch, 100%); font-size: 15px; line-height: 1.45; }
-  & :is(.profile-actions, .admin-shortcut, .link, .np-player, .private-notice, .empty-state) {
-    -webkit-backdrop-filter: var(--ow-card-backdrop);
-    backdrop-filter: var(--ow-card-backdrop);
-  }
-  & :is(.profile-actions, .admin-shortcut, .lang-switch, .theme-picker-btn) {
-    background: var(--ow-tile-bg);
-    box-shadow: var(--ow-tile-ring);
-  }
-  & .profile-actions {
-    padding: 3px 6px;
-    border-radius: var(--md-shape-full);
-    gap: 4px;
-  }
-  & .profile-actions .profile-action { background: transparent; box-shadow: none; }
-  & .profile-actions .profile-action:hover::before { opacity: 0.18; }
-  & .np-player { padding: 14px 18px; gap: 16px; }
-  & .np-turntable-base { background: none; box-shadow: none; }
-  & .np-cover { inset: 0; width: 100%; height: 100%; }
-  & .link-group { gap: 12px; }
-  & .link-group-title {
-    text-align: center;
-    font-size: 15px;
-    color: var(--md-on-surface);
-  }
-  & .link { padding: 10px 20px 10px 12px; }
-  & .link-icon { border-radius: var(--ow-icon-radius); }
-  & :is(.empty-state, .private-notice) { background: var(--ow-tile-bg); }
-}
-
-/* Bei wenig Platz steht die Sprach- und Designwahl in einer freien Zeile. */
-@media (max-width: 1080px) {
-  :root:is([data-theme="glass"], [data-theme="win11"]) .home {
-    padding-top: 64px;
-
-    & .page-controls { top: 14px; right: 16px; left: auto; }
-    & .theme-picker-label { display: inline; }
-    & .theme-picker-btn { padding: 0 8px 0 6px; gap: 6px; }
-    & .theme-picker-menu { right: 0; left: auto; transform-origin: top right; }
-    & .card { overflow: visible; }
-    & .admin-shortcut { top: -51px; left: 8px; width: 38px; height: 38px; }
-    & .card:has(.admin-shortcut:not([hidden])) .profile { margin-right: 0; }
-  }
-  :root[data-theme="glass"] .home .card { padding-top: 16px; }
-}
-
-@media (max-width: 620px) {
-  :root[data-theme="win11"] .home {
-    & .aurora { background-position: left center; }
-    & .card { padding: 18px 12px; }
-    & .profile {
-      grid-template-columns: auto minmax(0, 1fr);
-      column-gap: 14px;
-      padding: 4px;
-      margin-bottom: 14px;
-    }
-    & .avatar-wrap { width: 68px; height: 68px; grid-row: 1 / 3; }
-    & .avatar { font-size: 24px; }
-    & .name { font-size: 22px; }
-    & .handle { align-self: start; }
-    & .profile .bio { grid-column: 1 / -1; margin-top: 12px; }
-    & .profile-actions { grid-area: auto / 1 / auto / -1; margin-top: 14px; gap: 8px; }
-    & .profile-actions .profile-action { flex: 1; }
-  }
-  :root[data-theme="glass"] .home {
-    & .avatar-wrap { width: 88px; height: 88px; }
-    & .aurora { background-position: 16% center; }
-    & .aurora::after {
-      background: radial-gradient(ellipse 75% 100% at center, var(--ow-theme-color) 30%, transparent);
-      opacity: 0.68;
-    }
-  }
-  :root:is([data-theme="glass"], [data-theme="win11"]) .home {
-    & .np-player { gap: 12px; padding: 12px; }
-    & .link { padding-left: 10px; }
-    & .link-text { gap: 12px; }
-    & .link-url { padding-left: 52px; }
-  }
-}
-
-@media (hover: none) and (pointer: coarse) {
-  :root:is([data-theme="glass"], [data-theme="win11"]) .home .link:hover {
-    border-radius: var(--ow-tile-radius);
-    box-shadow: var(--ow-tile-ring);
-    transform: none;
-  }
-}
-
-/* Optionen nativer Auswahllisten koennen nicht durchscheinen – sonst unlesbar */
-:root[data-theme="glass"] option,
-:root[data-theme="win11"] option {
-  background-color: var(--md-surface);
-  color: var(--md-on-surface);
-}
-
-/* Weniger Transparenz oder Browser ohne Hintergrundfilter */
-@media (prefers-reduced-transparency: reduce) {
-  :root:is([data-theme="glass"], [data-theme="win11"]) {
-    --ow-card-bg: var(--md-surface);
-    --ow-card-backdrop: none;
-    --ow-overlay-bg: var(--md-surface-container-low);
-    --ow-overlay-backdrop: none;
-    --ow-sheen: none;
-  }
-  :root[data-theme="glass"] {
-    --ow-tile-bg: var(--md-surface-container-low);
-    --ow-tile-hover-bg: var(--md-surface-bright);
-    --ow-player-bg: var(--md-surface);
-  }
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root:is([data-theme="glass"], [data-theme="win11"]) {
-    --ow-card-bg: var(--md-surface);
-    --ow-overlay-bg: var(--md-surface-container-low);
-  }
-  :root[data-theme="glass"] {
-    --ow-tile-bg: var(--md-surface-container-low);
-    --ow-tile-hover-bg: var(--md-surface-bright);
-    --ow-player-bg: var(--md-surface);
-  }
 }
 
 /* Profiloptionen mit designspezifischen Kontrastwerten. */
@@ -614,39 +189,10 @@
   --ow-album-lightness: 29%;
   --ow-season-snow: var(--md-inverse-primary);
 }
-:root[data-theme="win11"] .home .profile-status {
-  grid-column: 2;
-  justify-self: start;
-}
-@media (max-width: 620px) {
-  :root[data-theme="win11"] .home .profile-status { grid-column: 1 / -1; }
-}
-:root[data-theme="glass"] .home :is(.music-actions .btn, #recent-panel, .profile-status) {
-  -webkit-backdrop-filter: var(--ow-card-backdrop);
-  backdrop-filter: var(--ow-card-backdrop);
-}
-:root[data-theme="glass"] .home .aurora.user-wallpaper::after { display: none; }
-:root[data-theme="glass"] .home .aurora.user-wallpaper::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, var(--ow-theme-color) 35% 65%, transparent);
-  opacity: 0.62;
-}
-@media (max-width: 680px) {
-  :root[data-theme="glass"] .home .aurora.user-wallpaper::before { background: var(--ow-theme-color); }
-}
 .theme-swatch[data-swatch="auto"] { background: linear-gradient(135deg, var(--md-primary) 50%, var(--md-surface) 50%); }
 
 /* ---------- Vorschau-Farbfelder im Design-Waehler ---------- */
-.theme-swatch { background: linear-gradient(135deg, #d0bcff 0 50%, #1d1b20 50% 100%); }
-.theme-swatch[data-swatch="midnight"] { background: linear-gradient(135deg, #9ecaff 0 50%, #191c20 50% 100%); }
-.theme-swatch[data-swatch="sunset"] { background: linear-gradient(135deg, #ffb781 0 50%, #221a15 50% 100%); }
+.theme-swatch { background: linear-gradient(135deg, #d0bcff 0 50%, #1c1926 50% 100%); }
+.theme-swatch[data-swatch="midnight"] { background: linear-gradient(135deg, #9ecaff 0 50%, #0e1b31 50% 100%); }
+.theme-swatch[data-swatch="sunset"] { background: linear-gradient(135deg, #ffb781 0 50%, #281b24 50% 100%); }
 .theme-swatch[data-swatch="light"] { background: linear-gradient(135deg, #6750a4 0 50%, #f7f2fa 50% 100%); }
-.theme-swatch[data-swatch="win11"] {
-  background: linear-gradient(145deg, #83deff, #085ef1 42%, #102871 46%, #2779ff 72%, #04103b 76%);
-}
-.theme-swatch[data-swatch="glass"] {
-  background: radial-gradient(circle at 30% 22%, #fff, transparent 26%),
-              linear-gradient(135deg, #6eeeff, #264d83 48%, #f5bef6 72%, #56549f);
-}

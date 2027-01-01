@@ -18,7 +18,7 @@ Unter **Admin → Profil → Status und Layout** kannst du saisonale Effekte mit
 
 **Wetterdienste vergleichen** zeigt Temperaturen mit einer Nachkommastelle und der jeweiligen Standzeit. Beim DWD siehst du zusätzlich die Temperaturstation, ihre Entfernung und, falls bekannt, ihre Höhe. Ohne OpenWeatherMap-Key werden nur die beiden schlüssellosen Dienste abgefragt. Klicke beim gewünschten Dienst auf **Auswählen** und dann auf **Wetter speichern**. Für die Profilseite kannst du auf ganze Grad runden oder eine Nachkommastelle anzeigen.
 
-Bestehende Einstellungen bleiben beim Update erhalten. Der Server ruft bei Bedarf alle 30 Minuten Temperatur und Wetterlage für den gewählten Ort ab. Der Profiltext und der Besucherstandort haben darauf keinen Einfluss. In der Fußzeile steht die Quelle der angezeigten Wetterdaten.
+Bestehende Einstellungen bleiben beim Update erhalten. Das sichtbare Profil lädt das Wetter zur vollen und halben Stunde automatisch nach. Beim Wechsel zurück in den Tab holt es fällige Abrufe nach. Die Uhrzeit zeigt den letzten erfolgreichen Abruf am Wetterstandort. Wenn du mit der Maus darüberfährst, siehst du die Uhrzeit der Wetterdaten. Der Profiltext und der Besucherstandort haben darauf keinen Einfluss. In der Fußzeile steht die Quelle der angezeigten Wetterdaten.
 
 Unter **Admin → Profil → Profilangaben und Geburtstag** kannst du Pronomen, Ort, Beziehungsstatus und Beruf mit Symbolen ergänzen. Alter und Countdown sind getrennt schaltbar. Wer beide Angaben sieht, kann das Geburtsdatum ableiten. Die Berechnung folgt der Berliner Zeit. Geburtstage am 29. Februar zählen in normalen Jahren am 28. Februar.
 
@@ -35,7 +35,9 @@ Die Admin-Anmeldung gilt höchstens 24 Stunden ab Login, auch bei laufender Nutz
 | Einstellungen | TOTP, WebAuthn/Passkeys, Bot-Schutz, Wartungsmodus, Impressum, Datenschutz, SMTP-Kontaktformular und Benachrichtigungen per E-Mail oder Webhook |
 | API und Audit-Log | API-Schlüssel verwalten und wichtige Admin-Aktionen nachverfolgen |
 
-Die sechs Designs heißen Dunkel, Midnight, Sunset, Hell, Windows 11 und Liquid Glass. Du legst das Standarddesign fest und kannst Gästen die freie Auswahl erlauben. Für Adminbereich und Login lässt sich das Design separat wählen.
+Du kannst zwischen Dunkel, Midnight, Sunset und Hell wählen. Du legst das Standarddesign fest und kannst Gästen die freie Auswahl erlauben. Für Adminbereich und Login lässt sich das Design separat wählen.
+
+Im Link-Editor kannst du **Affiliate-/Sponsoring-Link** anhaken. Diese Links stehen auf dem Profil vor allen Kategorien und sind farbig hervorgehoben. Vor dem Öffnen erscheint ein Hinweis auf die Provision ohne Mehrkosten. Nur wenn Besucher fortfahren und gegebenenfalls das Passwort eingeben, zählt der Klick. Die Sichtbarkeitsregeln gelten weiterhin. Entfernst du den Haken, erscheint der Link wieder in seiner ursprünglichen Kategorie.
 
 Gelöschte Links und Kategorien kannst du 30 Tage lang im Papierkorb unter **Links** wiederherstellen. Die optionale Linkprüfung kontrolliert öffentliche Webziele alle sechs Stunden und warnt nach zwei aufeinanderfolgenden Fehlern. Das Kontaktformular verschickt Nachrichten per SMTP und speichert sie nicht in OpenWeb.
 

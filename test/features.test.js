@@ -15,6 +15,20 @@ const features = require('../lib/site-features');
 const { isLinkVisible } = require('../lib/visibility');
 const { probe } = require('../lib/link-monitor');
 
+test('Profil und Zeitplan unterstützen dieselben vier Designs', () => {
+  const { validateTheme } = require('../lib/validators');
+  for (const theme of ['dark', 'midnight', 'sunset', 'light']) {
+    assert.equal(validateTheme(theme), theme);
+    const patch = { day_theme: theme, night_theme: theme };
+    assert.deepEqual(features.validatePatch(patch), patch);
+  }
+  for (const theme of ['win11', 'glass']) {
+    assert.equal(validateTheme(theme), 'dark');
+    assert.equal(features.validatePatch({ day_theme: theme }), null);
+    assert.equal(features.validatePatch({ night_theme: theme }), null);
+  }
+});
+
 test('Nur erlaubte Einstellungen und Wertebereiche akzeptieren', () => {
   for (const body of [null, [], {}, { day_start: -1 }, { auto_theme: 1 }, { night_theme: 'invalid' },
     { wallpaper_opacity: 105 }, { privacy_minutes: 2 }, { private_until: 'forever' }, { admin: true }]) {

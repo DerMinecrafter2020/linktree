@@ -24,12 +24,12 @@
   color-scheme: dark;
 
   /* Flaechen & Linien */
-  --ds-bg: #0f1218;            /* Seitenhintergrund, Eingabefelder */
-  --ds-page: #0f1218;          /* Hintergrund der Seite (Themes: evtl. Verlauf) */
-  --ds-surface: #151a22;       /* Karten, Sidebar, Dialoge */
-  --ds-surface-solid: #151a22; /* deckende Variante (Menues, Topbar) */
-  --ds-hover: #1b212b;         /* Hover/aktive Flaechen */
-  --ds-border: #262e3b;
+  --ds-bg: #110f19;            /* Seitenhintergrund, Eingabefelder */
+  --ds-page: #110f19;          /* Hintergrund der Seite (Themes: evtl. Verlauf) */
+  --ds-surface: #1c1926;       /* Karten, Sidebar, Dialoge */
+  --ds-surface-solid: #1c1926; /* deckende Variante (Menues, Topbar) */
+  --ds-hover: #282337;         /* Hover/aktive Flaechen */
+  --ds-border: #3b344b;
   --ds-card-head: rgba(255, 255, 255, 0.02);
   --ds-row-hover: rgba(255, 255, 255, 0.025);
   --ds-backdrop: rgba(5, 7, 10, 0.62);
@@ -37,19 +37,19 @@
   /* Text */
   --ds-text: #e6e9ef;
   --ds-text-strong: #ffffff;
-  --ds-muted: #8a94a6;
+  --ds-muted: #b3acc3;
 
   /* Akzent & Status */
-  --ds-accent: #3d8bfd;
-  --ds-accent-hover: #5a9cfd;
-  --ds-on-accent: #ffffff;
-  --ds-focus-ring: 0 0 0 0.2rem rgba(61, 139, 253, 0.25);
+  --ds-accent: #c6acff;
+  --ds-accent-hover: #dcc9ff;
+  --ds-on-accent: #29174c;
+  --ds-focus-ring: 0 0 0 0.2rem rgba(198, 172, 255, 0.25);
   --ds-success: #2fb344;
   --ds-warning: #ffc107;
   --ds-danger: #d63939;
 
   /* "Soft"-Toene: Hintergrund 15–18 % der Statusfarbe, Text in hellerer Variante */
-  --ds-primary-soft: rgba(61, 139, 253, 0.16);  --ds-primary-text: #8bb9fe;
+  --ds-primary-soft: rgba(198, 172, 255, 0.16);  --ds-primary-text: #d0bcff;
   --ds-info-soft: rgba(110, 168, 254, 0.15);    --ds-info-text: #6ea8fe;
   --ds-success-soft: rgba(47, 179, 68, 0.16);   --ds-success-text: #4cc764;
   --ds-warning-soft: rgba(255, 193, 7, 0.15);   --ds-warning-text: #ffc107;
@@ -57,7 +57,7 @@
   --ds-neutral-soft: rgba(179, 188, 203, 0.12); --ds-neutral-text: #b3bccb;
 
   /* Logo (einziger Verlauf) */
-  --ds-logo: linear-gradient(135deg, #3d8bfd 0%, #6f5bff 100%);
+  --ds-logo: linear-gradient(135deg, #c6acff 0%, #6f5bff 100%);
 
   /* Form */
   --ds-radius: 0.5rem;
@@ -91,34 +91,34 @@
    .ow-raw-tokens: js/admin.js (readThemeTokens) liest damit kurz die Original-Farben der Themes
    fuer das Vorschaubild der Startseite – das Admin-Design darf dieses Bild nicht veraendern. */
 :root:not([data-theme]):not(.ow-raw-tokens) {
-  --md-primary: #3d8bfd;
-  --md-on-primary: #ffffff;
-  --md-primary-container: #1b2c45;
-  --md-on-primary-container: #8bb9fe;
-  --md-secondary: #8a94a6;
-  --md-on-secondary: #0f1218;
-  --md-secondary-container: #1b212b;
+  --md-primary: #c6acff;
+  --md-on-primary: #29174c;
+  --md-primary-container: #392c51;
+  --md-on-primary-container: #d0bcff;
+  --md-secondary: #b3acc3;
+  --md-on-secondary: #110f19;
+  --md-secondary-container: #282337;
   --md-on-secondary-container: #e6e9ef;
   --md-tertiary: #b3bccb;
-  --md-on-tertiary: #0f1218;
+  --md-on-tertiary: #110f19;
   --md-tertiary-container: #232a36;
   --md-on-tertiary-container: #e6e9ef;
   --md-error: #f06a6a;
   --md-on-error: #ffffff;
   --md-error-container: #382026;
   --md-on-error-container: #f06a6a;
-  --md-surface: #0f1218;
-  --md-surface-container-lowest: #0f1218;
-  --md-surface-container-low: #151a22;
-  --md-surface-container: #151a22;
-  --md-surface-container-high: #1b212b;
+  --md-surface: #110f19;
+  --md-surface-container-lowest: #110f19;
+  --md-surface-container-low: #1c1926;
+  --md-surface-container: #1c1926;
+  --md-surface-container-high: #282337;
   --md-surface-container-highest: #232a36;
   --md-on-surface: #e6e9ef;
-  --md-on-surface-variant: #8a94a6;
+  --md-on-surface-variant: #b3acc3;
   --md-outline: #3a4456;
-  --md-outline-variant: #262e3b;
+  --md-outline-variant: #3b344b;
   --md-inverse-surface: #e6e9ef;
-  --md-inverse-on-surface: #151a22;
+  --md-inverse-on-surface: #1c1926;
   --md-inverse-primary: #1f6feb;
   --md-success: #4cc764;
   --md-success-container: #193227;
@@ -126,13 +126,13 @@
   --md-warning: #ffc107;
   --md-warning-container: #3a351e;
   --md-on-warning-container: #ffc107;
-  --ow-page-bg: #0f1218;
-  --ow-card-bg: #151a22;
-  --ow-sidebar-bg: #151a22;
-  --ow-overlay-bg: #151a22;
+  --ow-page-bg: #110f19;
+  --ow-card-bg: #1c1926;
+  --ow-sidebar-bg: #1c1926;
+  --ow-overlay-bg: #1c1926;
   --ow-overlay-backdrop: none;
-  --ow-tile-bg: #151a22;
-  --ow-theme-color: #0f1218;
+  --ow-tile-bg: #1c1926;
+  --ow-theme-color: #110f19;
   --ow-admin-dim: transparent;
 }
 

@@ -536,11 +536,11 @@ router.post('/links', async (req, res, next) => {
         title, subtitle, url, display_url, icon, position, is_active, open_new,
         meta_description, admin_note, slug, category_id,
         visible_from, visible_until, visible_weekdays,
-        password_hash, expires_at, admin_only, tile_photo
+        password_hash, expires_at, admin_only, tile_photo, is_sponsored
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
       RETURNING *
-    `, [title, subtitle, url, displayUrl, icon, position, isActive, openNew, metaDescription, adminNote, slug, categoryId, visibleFrom, visibleUntil, visibleWeekdays, linkPassword, expiresAt, adminOnly, photo]);
+    `, [title, subtitle, url, displayUrl, icon, position, isActive, openNew, metaDescription, adminNote, slug, categoryId, visibleFrom, visibleUntil, visibleWeekdays, linkPassword, expiresAt, adminOnly, photo, req.body.is_sponsored === true]);
 
     await audit.log(req, 'create', 'link', rows[0].id, { title });
     res.json({ ok: true, data: { ...rows[0], password_hash: undefined, tile_photo: undefined } });
@@ -594,6 +594,10 @@ router.patch('/links/:id', async (req, res, next) => {
     if (req.body.open_new !== undefined) {
       updates.push(`open_new = $${idx++}`);
       values.push(!!req.body.open_new);
+    }
+    if (req.body.is_sponsored !== undefined) {
+      updates.push(`is_sponsored = $${idx++}`);
+      values.push(req.body.is_sponsored === true);
     }
     if (req.body.admin_only !== undefined) {
       updates.push(`admin_only = $${idx++}`);
@@ -1799,14 +1803,14 @@ router.post('/import', async (req, res, next) => {
             INSERT INTO links (
               title, subtitle, url, display_url, icon, position, is_active, open_new,
               meta_description, admin_note, slug, category_id,
-              visible_from, visible_until, visible_weekdays, password_hash, expires_at, admin_only, tile_photo, id
+              visible_from, visible_until, visible_weekdays, password_hash, expires_at, admin_only, tile_photo, is_sponsored, id
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
             ON CONFLICT (id) DO UPDATE SET
               title = $1, subtitle = $2, url = $3, display_url = $4, icon = $5, position = $6,
               is_active = $7, open_new = $8, meta_description = $9, admin_note = $10, slug = $11,
               category_id = $12, visible_from = $13, visible_until = $14, visible_weekdays = $15,
-              password_hash = $16, expires_at = $17, admin_only = $18, tile_photo = $19, deleted_at = NULL
+              password_hash = $16, expires_at = $17, admin_only = $18, tile_photo = $19, is_sponsored = $20, deleted_at = NULL
           `, [
             v.safeText(l.title, 80),
             v.safeText(l.subtitle, 120),
@@ -1827,6 +1831,7 @@ router.post('/import', async (req, res, next) => {
             v.safeDate(l.expires_at),
             l.admin_only === true,
             tilePhoto(l.tile_photo),
+            l.is_sponsored === true,
             linkId,
           ]);
         }

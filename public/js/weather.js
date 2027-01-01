@@ -43,10 +43,11 @@
     }) + ' °C';
     document.getElementById('weather-condition').textContent = i18n.t('weather.' + key);
     const stamp = document.getElementById('weather-time');
-    const date = new Date(time);
+    const date = new Date(latest.fetchedAt ?? time);
     stamp.dateTime = date.toISOString();
-    const local = latest.localTime || date.toLocaleTimeString(i18n.locale(), { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+    const local = latest.fetchedLocalTime || latest.localTime || date.toLocaleTimeString(i18n.locale(), { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
     stamp.textContent = i18n.t('weather.updated', { time: local });
+    stamp.title = i18n.t('weather.observed', { time: latest.localTime });
   }
 
   async function refresh() {
@@ -61,13 +62,14 @@
       } finally {
         pending = false;
       }
-      next = Date.now() + (latest?.refreshMs || 300000);
+      next = Date.now() + Math.min(30 * 60000, latest?.refreshMs || 300000);
       render();
     }
     if (enabled && !document.hidden) timer = setTimeout(refresh, Math.max(1000, next - Date.now()));
   }
 
   document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('pageshow', refresh);
   document.addEventListener('openweb:langchange', render);
   window.ProfileWeather = {
     configure(show) {

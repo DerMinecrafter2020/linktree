@@ -9,7 +9,7 @@ KI-Coding-Agenten (Claude Code, Codex, Cursor, Copilot …) und an Menschen, die
 ## 1. Projektüberblick
 
 OpenWeb ist eine selbst gehostete **Link-in-Bio-Seite** (à la Linktree) im **Material-3-Design** (dunkel, dazu
-wählbare Themes wie Hell, Windows 11 und Liquid Glass) mit
+wählbare Themes wie Hell, Midnight und Sunset) mit
 Admin-Oberfläche, Klick-Statistiken und Musik-Integration („Now Playing“ über Navidrome/Subsonic
 , Music Assistant oder Spotify, inkl. Discord-Webhook und Musik-Verlauf) sowie optionalem
 Profilabgleich mit Instagram.
@@ -90,7 +90,7 @@ lib/
   analytics.js            User-Agent-/Länder-Parsing für Statistiken
 db/
   migrate.js              Führt db/migrations/*.sql der Reihe nach aus (Tabelle `migrations`)
-  migrations/NNN_*.sql    Schema-Migrationen (fortlaufend nummeriert, nie nachträglich ändern; zuletzt 034: openweather)
+  migrations/NNN_*.sql    Schema-Migrationen (fortlaufend nummeriert, nie nachträglich ändern; zuletzt 036: sponsored_links)
   seed.js / reset.js      Initialdaten / Datenbank leeren
 public/                   Statische Dateien (werden 1:1 ausgeliefert!)
   index.html, admin.html, login.html, setup.html, changelog.html, impressum.html, datenschutz.html …
@@ -230,7 +230,8 @@ fallback_source_ids.temperature bzw. source_id bestimmen und nur im Admin anzeig
 Der Vergleich nutzt die einzelnen Testaufrufe und verändert weder Einstellungen noch Cache.
 Den verschlüsselten Schlüssel in site_features.weather_key_encrypted nur für OpenWeatherMap
 auslesen, bei Anbieterwechsel behalten. Abruf-URLs nie loggen. lib/weather.js teilt Abrufe
-für 30 Minuten, bei Fehlern fünf Minuten bis zum nächsten Versuch und höchstens zwei Stunden
+bis zur nächsten vollen oder halben Stunde. Bei verzögerten Daten einmal nach fünf Minuten nachfragen.
+Im Profil Abrufzeit und Messzeit getrennt ausgeben. Es gelten bei Fehlern fünf Minuten bis zum nächsten Versuch und höchstens zwei Stunden
 alte Daten. Quellenhinweis in der Fußzeile anhand des Anbieters der gelieferten Daten wählen.
 
 **Profilangaben** werden in site_features.options gespeichert. public/js/profile-badges.js teilt
@@ -252,6 +253,10 @@ Session-ID** mit `userId`. Der Fehlversuchszähler wird erst nach vollständigem
 IP erlaubt, Benutzer existiert und ist aktiv. Die Seite `/admin` prüft die Session zusätzlich
 serverseitig; bei Wiederherstellung aus dem Back-Forward-Cache wird sie zur erneuten Prüfung geladen.
 Neue Admin-Endpunkte gehören **immer** in diesen Router.
+
+**Affiliate-/Sponsoring-Links** (`links.is_sponsored`) werden auf der Startseite einmal vor allen
+Kategorien farbig hervorgehoben. Erst nach Bestätigung des Affiliate-Hinweises folgt ggf. die Passwortabfrage und dann die Navigation mit Klickzählung. Die öffentlichen Link-APIs sortieren diese Links zuerst nach
+Position. Kategorie, Sichtbarkeitsregeln, Passwortschutz und Admin-Sortierung bleiben erhalten.
 
 **Links nur für Admins (`links.admin_only`):** Gäste sehen solche Links nirgends; `lib/visibility.isLinkVisible(link,
 now, { isAdmin })` lässt sie nur mit `isAdmin: isAdminRequest(req)` (Session mit `userId`) durch – auf `/api/links`,
@@ -575,16 +580,11 @@ und warnen. Kein automatischer Rückfall auf v1. Änderungen nur nach erneuter B
   die `--ow-*`-Tokens (`--ow-card-bg`, `--ow-tile-bg`, `--ow-overlay-bg`, `--ow-btn-radius` …) – keine
   festen Hex-Werte in Komponenten oder JavaScript. Standard „Dunkel“ steht unter `:root` in
   `public/styles.css` (öffentliche Seiten) und `public/css/admin.css` (Admin + Login); alle weiteren
-  Themes (Midnight, Sunset, Hell `light`, Windows 11 `win11`, Liquid Glass `glass`) nur in
+  Themes (Midnight, Sunset, Hell `light`) nur in
   `public/css/themes.css` als `:root[data-theme="…"]`. `setup.html` hat eigene Inline-Styles.
   **Neues Theme:** Block in `css/themes.css` (+ Farbfeld `.theme-swatch[data-swatch]`), Eintrag in
   `THEMES` in `public/js/theme-init.js` und in `validateTheme()` (`lib/validators.js`). Neue
-  Komponenten nutzen die `--ow-*`-Tokens, damit sie in Glas/Mica/Hell passen; in hellen und
-  durchscheinenden Themes per Screenshot prüfen.
-- **Liquid Glass und Windows 11** verwenden auf der festen Ebene `.aurora` je ein lokales
-  Hintergrundbild (`public/images/liquid.webp` bzw. `public/images/bloom.webp`, Token `--ow-wallpaper`).
-  Die Layouts für Profil, Player und Links in `public/css/themes.css` gelten nur für die Startseite
-  (`body.home`). Bei reduzierter Transparenz bleiben die Bedienelemente deckend.
+  Komponenten nutzen die `--ow-*`-Tokens. Profilkopf und Farbfelder in allen vier Designs prüfen.
 - **Theme-Ablauf:** `data-theme` sitzt auf `<html>`. `js/theme-init.js` (synchron im `<head>`, alle
   Seiten mit `styles.css`/`admin.css`; Admin/Login mit `data-scope="admin"`) setzt die gespeicherte
   Wahl vor dem ersten Zeichnen (`localStorage` `openweb-theme` bzw. `openweb-admin-theme`) und stellt
