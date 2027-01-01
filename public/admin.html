@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="/fonts.css" />
   <link rel="stylesheet" href="/css/admin.css" />
   <link rel="stylesheet" href="/css/themes.css" />
+  <link rel="stylesheet" href="/css/profile-badges.css" />
   <link rel="stylesheet" href="/css/admin-ds.css" />
   <script src="/js/theme-init.js" data-scope="admin"></script>
 </head>
@@ -289,6 +290,35 @@
             <button type="submit" class="btn primary">Speichern</button>
           </div>
         </form>
+        </div>
+
+        <div class="card-block" id="facts-card">
+          <h3>Profilangaben und Geburtstag</h3>
+          <form class="form feature-form" id="facts-options">
+            <p class="hint">Ausgefüllte Textfelder sind öffentlich. Lass ein Feld leer, um es auszublenden.</p>
+            <label><span>Pronomen</span><input name="pronouns" maxlength="60" placeholder="z. B. er/ihm" /></label>
+            <div class="fact-fields">
+              <label><span>Ort</span><input name="location_text" maxlength="60" placeholder="z. B. Norddeutschland" /></label>
+              <label><span>Ortssymbol</span><select name="location_icon"></select></label>
+              <label><span>Beziehungsstatus</span><input name="relationship" maxlength="60" placeholder="z. B. Single" /></label>
+              <label><span>Symbol für Beziehung</span><select name="relationship_icon"></select></label>
+              <label><span>Beruf oder Verfügbarkeit</span><input name="work_status" maxlength="60" placeholder="z. B. Open for work" /></label>
+              <label><span>Berufssymbol</span><select name="work_icon"></select></label>
+            </div>
+            <label><span>Geburtsdatum</span><input type="date" name="birth_date" min="1900-01-01" /></label>
+            <small class="hint">Die Berechnung folgt der Berliner Zeit. Wenn du Alter und Countdown zeigst, lässt sich dein Geburtsdatum ableiten.</small>
+            <div class="fact-fields">
+              <label class="row"><input type="checkbox" name="show_age" /><span>Alter anzeigen</span></label>
+              <label><span>Alterssymbol</span><select name="age_icon"></select></label>
+              <label class="row"><input type="checkbox" name="show_birthday" /><span>Tage bis zum Geburtstag anzeigen</span></label>
+              <label><span>Geburtstagssymbol</span><select name="birthday_icon"></select></label>
+            </div>
+            <div class="fact-preview">
+              <div id="facts-preview" class="profile-facts" hidden></div>
+              <small class="hint">Vorschau · Noch keine Angaben sichtbar</small>
+            </div>
+            <div class="form-actions"><button type="submit" class="btn primary" disabled>Profilangaben speichern</button></div>
+          </form>
         </div>
 
         <div class="card-block" id="appearance-card">
@@ -1245,10 +1275,7 @@
               <div class="card-block">
                 <h3>Passwort ändern</h3>
                 <form id="change-password-form" class="form">
-                  <label>
-                    <span>Aktuelles Passwort</span>
-                    <input name="currentPassword" type="password" required />
-                  </label>
+                  <p class="hint">Nach spätestens 24 Stunden meldest du dich neu an. Sicherheitsänderungen bestätigst du mit Passkey oder Passwort.</p>
                   <label>
                     <span>Neues Passwort</span>
                     <input name="newPassword" type="password" minlength="8" required />
@@ -1468,10 +1495,6 @@
           <p>Die Schlüsseldatei wird mit einer eigenen Wiederherstellungs-Passphrase geschützt. Bewahre Datei und Passphrase getrennt und außerhalb dieses Servers auf. Ohne beides können gespeicherte Zugangsdaten nach einem Schlüsselverlust nicht wiederhergestellt werden.</p>
           <form id="encryption-key-backup-form" class="form">
             <label>
-              <span>Aktuelles Admin-Passwort</span>
-              <input name="password" type="password" autocomplete="current-password" required />
-            </label>
-            <label>
               <span>Wiederherstellungs-Passphrase (mindestens 16 Zeichen)</span>
               <input name="backupPassword" type="password" minlength="16" maxlength="1024" autocomplete="new-password" required />
             </label>
@@ -1489,10 +1512,6 @@
           <h3>Verschlüsselungsschlüssel wiederherstellen</h3>
           <p class="hint">Die Wiederherstellung ersetzt den Schlüssel in der <code>.env</code> und aktiviert ihn sofort. Verwende nur ein Backup dieser Installation. Bei einem fehlenden oder ungültigen Schlüssel nutze stattdessen den Offline-Befehl unten.</p>
           <form id="encryption-key-restore-form" class="form">
-            <label>
-              <span>Aktuelles Admin-Passwort</span>
-              <input name="password" type="password" autocomplete="current-password" required />
-            </label>
             <label>
               <span>Wiederherstellungs-Passphrase</span>
               <input name="backupPassword" type="password" maxlength="1024" autocomplete="current-password" required />
@@ -1669,8 +1688,10 @@
   <!-- Passwort-Bestaetigung fuer sensible 2FA-Aenderungen -->
   <dialog id="confirm-password-dialog" class="dialog">
     <form id="confirm-password-form" method="dialog" class="form">
-      <h3>Passwort bestätigen</h3>
-      <p id="confirm-password-text" class="hint">Zur Bestätigung bitte dein aktuelles Passwort eingeben.</p>
+      <h3>Änderung bestätigen</h3>
+      <p id="confirm-password-text" class="hint"></p>
+      <button type="button" class="btn primary" id="confirm-passkey" hidden>Mit Passkey bestätigen</button>
+      <small id="confirm-passkey-error" role="alert"></small>
       <label>
         <span>Aktuelles Passwort</span>
         <input name="password" type="password" autocomplete="current-password" required />
@@ -1705,6 +1726,7 @@
   <script src="/js/icons.js"></script>
   <script src="/js/navidrome.js"></script>
   <script src="/js/admin-ui.js"></script>
+  <script src="/js/profile-badges.js"></script>
   <script src="/js/admin-features.js"></script>
   <script src="/js/admin.js"></script>
   <script src="/js/sw-register.js"></script>

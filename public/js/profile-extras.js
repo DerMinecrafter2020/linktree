@@ -44,8 +44,35 @@
     document.querySelector('.album-glow').after(layer);
   }
 
+  let factsTimer;
+  let factsDay;
+  let refreshing = false;
+  function showFacts(data) {
+    window.ProfileBadges.render(byId('profile-facts'), data, window.OpenWebI18n.t);
+  }
+  async function refreshFacts() {
+    if (!factsTimer || document.hidden || refreshing) return;
+    const day = window.ProfileBadges.today();
+    if (day === factsDay) return;
+    refreshing = true;
+    try {
+      const data = await window.api.getProfile();
+      showFacts(data.features || {});
+      factsDay = day;
+    } catch { /* Beim nächsten Intervall erneut prüfen. */ }
+    finally { refreshing = false; }
+  }
+  document.addEventListener('visibilitychange', refreshFacts);
+
   function configure(settings, sanitize) {
     options = settings || {};
+    showFacts(options);
+    clearInterval(factsTimer);
+    factsTimer = null;
+    if (Number.isInteger(options.age) || Number.isInteger(options.birthday_days)) {
+      factsDay = window.ProfileBadges.today();
+      factsTimer = setInterval(refreshFacts, 30000);
+    }
     safeUrl = sanitize;
     home.classList.toggle('bento', Boolean(options.bento));
     const bg = document.querySelector('.aurora');

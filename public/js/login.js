@@ -13,9 +13,8 @@
     errorEl.textContent = '';
     const email = loginForm.email.value.trim();
     const password = loginForm.password.value;
-    const remember = loginForm.remember?.checked || false;
     try {
-      const res = await window.api.login(email, password, remember);
+      const res = await window.api.login(email, password);
       if (res && res.requires_2fa) {
         loginForm.hidden = true;
         descEl.textContent = 'Zwei-Faktor-Authentifizierung erforderlich.';

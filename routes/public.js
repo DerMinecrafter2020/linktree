@@ -716,7 +716,6 @@ router.post('/login', rateLimitLogin, async (req, res, next) => {
       // Passwort-Login erneut 10 TOTP-Codes durchprobieren (Brute-Force).
       await regenerateSession(req, {
         pendingUserId: user.id,
-        pendingRemember: req.body.remember === true ? true : undefined,
         // If they didn't provide a password, we MUST enforce that they use WebAuthn to complete the login
         pendingRequiresWebAuthn: !passwordValid,
       });
@@ -733,15 +732,7 @@ router.post('/login', rateLimitLogin, async (req, res, next) => {
 
     req.loginRateLimit?.increment(false);
     clearAccountFailures(user.id);
-    await regenerateSession(req, { userId: user.id, email: user.email });
-
-    // Eingeloggt bleiben: Session-Cookie auf 30 Tage verlängern
-    if (req.body.remember === true) {
-      const rememberMs = 30 * 24 * 60 * 60 * 1000;
-      req.session.cookie.originalMaxAge = rememberMs;
-      req.session.cookie.maxAge = rememberMs;
-      req.session.cookie.expires = new Date(Date.now() + rememberMs);
-    }
+    await regenerateSession(req, { userId: user.id, email: user.email, loginAt: Date.now() });
 
     req.session.touch();
     await new Promise((resolve, reject) => req.session.save((err) => (err ? reject(err) : resolve())));
@@ -766,14 +757,7 @@ router.post('/login', rateLimitLogin, async (req, res, next) => {
   
   async function completeLogin(req, res, user) {
     clearAccountFailures(user.id);
-    const remember = !!req.session.pendingRemember;
-    await regenerateSession(req, { userId: user.id, email: user.email });
-    if (remember) {
-      const rememberMs = 30 * 24 * 60 * 60 * 1000;
-      req.session.cookie.originalMaxAge = rememberMs;
-      req.session.cookie.maxAge = rememberMs;
-      req.session.cookie.expires = new Date(Date.now() + rememberMs);
-    }
+    await regenerateSession(req, { userId: user.id, email: user.email, loginAt: Date.now() });
     req.session.touch();
     await new Promise((resolve, reject) => req.session.save((err) => (err ? reject(err) : resolve())));
 

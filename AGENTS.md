@@ -166,7 +166,7 @@ Vorlage: `.env.example`. Die `.env` enthält Secrets → **niemals committen, lo
 | `DATABASE_URL` | ja* | PostgreSQL-URL (*alternativ `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`) |
 | `POSTGRES_PASSWORD` | Docker | Passwort des Postgres-Containers (muss zu `DATABASE_URL` passen) |
 | `SESSION_SECRET` | ja | Zufälliger 64-Hex-Wert, Server startet sonst nicht |
-| `SESSION_MAX_AGE_MS` | – | Session-Dauer (Standard 24 h; „Angemeldet bleiben“ = 30 Tage) |
+| `SESSION_MAX_AGE_MS` | – | Absolute Anmeldedauer ab Login, Standard und Obergrenze 24 Stunden |
 | `NAVIDROME_ENCRYPTION_KEY` | ja | 32 Byte Hex – verschlüsselt Navidrome-Benutzername und -Passwort, MA-Token, Spotify-Client-Secret/-Refresh-Token, Instagram-App-Secret/-Token und SMTP-Passwort in der DB. Schlüssel-Backup im Admin separat erstellen und Passphrase getrennt aufbewahren. |
 | `ADMIN_EMAIL` | – | E-Mail des initialen Admins (Seeding) |
 | `ADMIN_PASSWORD`, `NAVIDROME_PASSWORD` | – | **Nur für das Seeding**, danach aus der `.env` entfernen |
@@ -212,6 +212,15 @@ schon aktuell (früher lud die Startseite nach jedem Update sichtbar ein zweites
 `/login`, `/setup.html`, `/og-image.jpg` sowie Antworten mit `private`/`no-store` werden nie im Cache Storage
 abgelegt. Wird während einer Sitzung (> 15 s nach dem Laden) eine neue Version aktiv, feuert `openweb:sw-updated`;
 der Admin zeigt dann `#update-notice` mit „Neu laden“ (`bindUpdateNotice`), die Startseite ignoriert es.
+
+**Profilangaben** werden in site_features.options gespeichert. public/js/profile-badges.js teilt
+Kalenderlogik und Symbolauswahl zwischen Server, Profil und Admin-Vorschau. Nur berechnetes Alter
+und Resttage freigeben, nie birth_date. Berliner Kalendertag, am 29. Februar in normalen Jahren
+den 28. Februar verwenden.
+
+**Anmeldefrist** wird nach jedem vollständigen Login über loginAt gesetzt. lib/admin-session.js
+prüft die absolute Grenze direkt nach der Session-Middleware auch für öffentliche Routen.
+Bestehende Sitzungen ohne Zeitstempel verfallen.
 
 **Login-Ablauf (`routes/public.js`)**
 `POST /api/login` → Passwort prüfen (oder passwortlos, wenn WebAuthn-Key vorhanden) → ist 2FA
@@ -470,7 +479,7 @@ im täglichen Job und manuell zuerst lokal und liefert `{ file, s3 }`. Optional 
 Momentaufnahme mit `lib/crypto` verschlüsselt und per AWS-SDK hochgeladen. Die S3-Konfiguration
 liegt getrennt vom Export in `s3_backup_settings`. Beide Schlüssel nur zusammen verschlüsselt
 speichern, nie an den Browser senden und bei einem Endpunktwechsel erneut anfordern. Ändern und
-Entfernen erfordern das aktuelle Admin-Passwort. Der Schreibtest nutzt das gespeicherte Ziel
+Entfernen sowie der Schreibtest erfordern Passkey oder Passwort. Der Schreibtest nutzt das gespeicherte Ziel
 auch bei ausgeschalteten Uploads. Keine SDK-Fehlertexte weitergeben. Bei Ausfall bleibt die
 lokale Sicherung gültig und `backup_fail` meldet den Fehler. Keine Objekte im Bucket löschen.
 Der Offline-Befehl in der README benötigt den ursprünglichen Anwendungsschlüssel.
@@ -481,7 +490,7 @@ Private Schlüssel offline erzeugen und aufbewahren. Niemals ins Adminformular, 
 Image oder Bucket übernehmen. Format v2 erfordert beim Entschlüsseln den bisherigen Anwendungsschlüssel
 und den passenden privaten Schlüssel. Node.js ab 24.7 mit ML-KEM ist für v2 erforderlich.
 Fehlt die Unterstützung oder ist der gespeicherte Schlüssel unbrauchbar, Upload abbrechen
-und warnen. Kein automatischer Rückfall auf v1. Änderungen nur nach Passwortbestätigung.
+und warnen. Kein automatischer Rückfall auf v1. Änderungen nur nach erneuter Bestätigung.
 
 ## 6. Sicherheitsregeln (verbindlich)
 
@@ -502,7 +511,8 @@ und warnen. Kein automatischer Rückfall auf v1. Änderungen nur nach Passwortbe
    (der Navidrome-Benutzername darf im Admin-Formular entschlüsselt angezeigt werden). Keine Secrets loggen.
 6. **Auth-Änderungen:** Sensible Kontoänderungen (TOTP einrichten/deaktivieren, Security Key
    hinzufügen/löschen, S3-Konfiguration ändern/entfernen, Schlüssel-Backup/-Wiederherstellung)
-   verlangen das aktuelle Passwort (`checkCurrentPassword`, im Frontend `askPassword()` – nie `prompt()`)
+   verlangen pro Aktion Passwort oder Passkey über `lib/admin-confirmation.js` (HTTP 428, einmalige
+   Passkey-Challenge für Sitzung, Route und Eingaben, fünf Minuten gültig, Benutzerprüfung erforderlich)
    und sind durch `sensitiveAdminLimiter` begrenzt. TOTP-Secrets werden mit `lib/totp.encryptSecret()`
    verschlüsselt gespeichert (Altbestände beim nächsten Login migriert); beim Deaktivieren von TOTP werden
    andere Sessions beendet. Ein aktives TOTP kann nicht ersetzt, nur deaktiviert werden. WebAuthn-Challenges

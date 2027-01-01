@@ -26,6 +26,12 @@
       json = { ok: false, error: text || `HTTP ${response.status}` };
     }
 
+    if (response.status === 428 && json.code === 'CONFIRM_ACTION' && path.startsWith('/admin/') && !body?._confirmation) {
+      const data = opts.body ? JSON.parse(opts.body) : {};
+      const proof = await window.confirmAdminAction(path, method, json.options);
+      if (!proof) throw new Error('Bestätigung abgebrochen.');
+      return api(method, path, { ...data, _confirmation: proof });
+    }
     if (!response.ok || !json.ok) {
       const err = new Error(json.error || `HTTP ${response.status}`);
       err.status = response.status;
@@ -54,7 +60,7 @@
     unlockLink: (id, password) => post(`/links/${id}/unlock`, { password }),
 
     // Auth
-    login: (email, password, remember = false) => post('/login', { email, password, remember }),
+    login: (email, password) => post('/login', { email, password }),
     logout: () => post('/admin/logout'),
     me: () => get('/admin/me'),
 
@@ -124,10 +130,10 @@
     getBackupS3: () => get('/admin/backups/s3'),
     saveBackupS3: data => put('/admin/backups/s3', data),
     testBackupS3: () => post('/admin/backups/s3/test', {}),
-    disconnectBackupS3: password => del('/admin/backups/s3', { password }),
+    disconnectBackupS3: () => del('/admin/backups/s3', {}),
     createBackup: () => post('/admin/backups', {}),
-    createEncryptionKeyBackup: (password, backupPassword) =>
-      post('/admin/encryption-key/backup', { password, backupPassword }),
+    createEncryptionKeyBackup: (backupPassword) =>
+      post('/admin/encryption-key/backup', { backupPassword }),
     restoreEncryptionKey: (payload) => post('/admin/encryption-key/restore', payload),
     getApiKeys: () => get('/admin/api-keys'),
     createApiKey: (name) => post('/admin/api-keys', { name }),
@@ -163,7 +169,7 @@
     importData: (data) => post('/admin/import', data),
     importLinktreeCSV: (rows) => post('/admin/import/linktree-csv', { rows }),
 
-    changePassword: (currentPassword, newPassword) => post('/admin/change-password', { currentPassword, newPassword }),
+    changePassword: (newPassword) => post('/admin/change-password', { newPassword }),
 
     // Navidrome (öffentlicher Proxy)
     navidromeNowPlaying: () => get('/navidrome/now-playing'),
@@ -171,12 +177,12 @@
 
     // 2FA & WebAuthn
     get2faStatus: () => get('/admin/settings/2fa/status'),
-    setupTotp: (password) => post('/admin/settings/2fa/totp/setup', { password }),
+    setupTotp: () => post('/admin/settings/2fa/totp/setup', {}),
     verifyTotp: (code) => post('/admin/settings/2fa/totp/verify', { code }),
-    disableTotp: (password) => post('/admin/settings/2fa/totp/disable', { password }),
-    getWebauthnRegisterOptions: (password) => post('/admin/settings/2fa/webauthn/register-options', { password }),
+    disableTotp: () => post('/admin/settings/2fa/totp/disable', {}),
+    getWebauthnRegisterOptions: () => post('/admin/settings/2fa/webauthn/register-options', {}),
     verifyWebauthnRegister: (res) => post('/admin/settings/2fa/webauthn/register-verify', res),
-    deleteWebauthn: (id, password) => del(`/admin/settings/2fa/webauthn/${encodeURIComponent(id)}`, { password }),
+    deleteWebauthn: (id) => del(`/admin/settings/2fa/webauthn/${encodeURIComponent(id)}`, {}),
     renameWebauthn: (id, name) => put(`/admin/settings/2fa/webauthn/${id}`, { name }),
 
     loginTotp: (code) => post('/login/totp', { code }),

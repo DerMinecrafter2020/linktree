@@ -52,6 +52,7 @@ function tilePhoto(input) {
 
 const router = express.Router();
 
+const confirmAction = require('../lib/admin-confirmation').confirmAction(sensitiveAdminLimiter);
 router.use(requireAdminSession);
 router.use(require('./features'));
 
@@ -74,7 +75,7 @@ router.post('/logout', async (req, res) => {
 router.get('/me', (req, res) => {
   res.json({
     ok: true,
-    data: { id: req.session.userId, email: req.session.email },
+    data: { id: req.session.userId, email: req.session.email, remainingMs: req.session.loginAt + require('../lib/admin-session').maxAge - Date.now() },
   });
 });
 
@@ -686,7 +687,7 @@ router.get('/settings', async (req, res, next) => {
   }
 });
 
-router.post('/settings', async (req, res, next) => {
+router.post('/settings', confirmAction, async (req, res, next) => {
   try {
     const adminEnabled = req.body.admin_enabled !== false;
     const discordEnabled = !!req.body.discord_webhook_enabled;
@@ -775,7 +776,7 @@ router.get('/alert-settings', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/alert-settings', async (req, res, next) => {
+router.post('/alert-settings', confirmAction, async (req, res, next) => {
   try {
     const s = req.body;
     // Wie <input type="email"> (erlaubt auch z. B. root@localhost), aber ohne Leer-/Steuerzeichen
@@ -855,7 +856,7 @@ router.get('/settings/botguard', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/settings/botguard', async (req, res, next) => {
+router.post('/settings/botguard', confirmAction, async (req, res, next) => {
   try {
     const b = req.body || {};
     const data = await botguard.saveSettings({
@@ -881,7 +882,7 @@ router.post('/settings/botguard', async (req, res, next) => {
   }
 });
 
-router.post('/settings/botguard/sync', async (req, res, next) => {
+router.post('/settings/botguard/sync', confirmAction, async (req, res, next) => {
   try {
     const result = await botguard.syncUfw();
     res.json({ ok: true, data: { ...result, settings: botguard.publicView() } });
@@ -1823,7 +1824,7 @@ router.get('/api-keys', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/api-keys', async (req, res, next) => {
+router.post('/api-keys', confirmAction, async (req, res, next) => {
   try {
     const name = v.safeText(req.body.name, 80);
     if (!name) return res.status(400).json({ ok: false, error: 'Name ist Pflicht' });
@@ -1836,7 +1837,7 @@ router.post('/api-keys', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.delete('/api-keys/:id', async (req, res, next) => {
+router.delete('/api-keys/:id', confirmAction, async (req, res, next) => {
   try {
     const result = await db.query('DELETE FROM api_keys WHERE id = $1', [req.params.id]);
     if (result.rowCount === 0) return res.status(404).json({ ok: false, error: 'Key nicht gefunden' });
@@ -1852,9 +1853,8 @@ router.get('/backups/s3', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.put('/backups/s3', sensitiveAdminLimiter, async (req, res, next) => {
+router.put('/backups/s3', confirmAction, async (req, res, next) => {
   try {
-    if (!(await checkCurrentPassword(req))) return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch.' });
     const data = await s3Backup.save(req.body);
     await audit.log(req, 's3_update', 'backup', null, { enabled: data.enabled, postQuantum: data.pq_enabled });
     res.json({ ok: true, data });
@@ -1864,16 +1864,15 @@ router.put('/backups/s3', sensitiveAdminLimiter, async (req, res, next) => {
   }
 });
 
-router.delete('/backups/s3', sensitiveAdminLimiter, async (req, res, next) => {
+router.delete('/backups/s3', confirmAction, async (req, res, next) => {
   try {
-    if (!(await checkCurrentPassword(req))) return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch.' });
     await db.query('DELETE FROM s3_backup_settings WHERE id = 1');
     await audit.log(req, 's3_disconnect', 'backup');
     res.json({ ok: true, data: await s3Backup.settings() });
   } catch (err) { next(err); }
 });
 
-router.post('/backups/s3/test', async (req, res, next) => {
+router.post('/backups/s3/test', confirmAction, async (req, res, next) => {
   try {
     const data = await s3Backup.test();
     await audit.log(req, 's3_test', 'backup');
@@ -1973,21 +1972,16 @@ router.get('/audit-log', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/change-password', sensitiveAdminLimiter, async (req, res, next) => {
+router.post('/change-password', confirmAction, async (req, res, next) => {
   try {
-    const { currentPassword, newPassword } = req.body;
-    if (!currentPassword || !newPassword || String(newPassword).length < 8 || Buffer.byteLength(String(newPassword), 'utf8') > 1024) {
-      return res.status(400).json({ ok: false, error: 'Aktuelles und neues Passwort (8–1024 Zeichen) erforderlich' });
+    const { newPassword } = req.body;
+    if (typeof newPassword !== 'string' || String(newPassword).length < 8 || Buffer.byteLength(String(newPassword), 'utf8') > 1024) {
+      return res.status(400).json({ ok: false, error: 'Neues Passwort mit mindestens 8 Zeichen und maximal 1024 Bytes erforderlich' });
     }
 
     const user = await findUserByEmail(req.session.email);
     if (!user) {
       return res.status(404).json({ ok: false, error: 'Benutzer nicht gefunden' });
-    }
-
-    const valid = await verifyPassword(currentPassword, user.password_hash);
-    if (!valid) {
-      return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch' });
     }
 
     const newHash = await hashPassword(newPassword);
@@ -2022,7 +2016,7 @@ router.post('/change-password', sensitiveAdminLimiter, async (req, res, next) =>
     } catch (err) { adminErr(res, next, err); }
   });
 
-  router.put('/settings/2fa/webauthn/:id', async (req, res, next) => {
+  router.put('/settings/2fa/webauthn/:id', confirmAction, async (req, res, next) => {
     try {
       const db = require('../lib/db');
       const { name } = req.body;
@@ -2037,21 +2031,11 @@ router.post('/change-password', sensitiveAdminLimiter, async (req, res, next) =>
     } catch (err) { adminErr(res, next, err); }
   });
 
-  // Sensible 2FA-Aenderungen erfordern das aktuelle Passwort (Schutz bei uebernommener Session)
-  async function checkCurrentPassword(req) {
-    const password = req.body?.password;
-    if (!password || typeof password !== 'string' || Buffer.byteLength(password, 'utf8') > 1024) return false;
-    const { rows } = await db.query('SELECT password_hash FROM users WHERE id = $1 AND is_active = true', [req.session.userId]);
-    if (!rows[0]) return false;
-    return verifyPassword(password, rows[0].password_hash);
-  }
-
-  router.post('/encryption-key/backup', sensitiveAdminLimiter, async (req, res, next) => {
+  router.post('/encryption-key/backup', confirmAction, async (req, res, next) => {
     try {
-      if (!(await checkCurrentPassword(req))) {
-        return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch' });
-      }
-      if (typeof req.body.backupPassword === 'string' && req.body.backupPassword === req.body.password) {
+      const { rows: [user] } = await db.query('SELECT password_hash FROM users WHERE id = $1', [req.session.userId]);
+      if (typeof req.body.backupPassword === 'string' && req.body.backupPassword.length <= 1024 &&
+          await verifyPassword(req.body.backupPassword, user.password_hash)) {
         return res.status(400).json({ ok: false, error: 'Die Wiederherstellungs-Passphrase muss sich vom Admin-Passwort unterscheiden.' });
       }
       const encryptedBackup = await encryptionKeyBackup.createBackup(
@@ -2072,11 +2056,8 @@ router.post('/change-password', sensitiveAdminLimiter, async (req, res, next) =>
     }
   });
 
-  router.post('/encryption-key/restore', sensitiveAdminLimiter, async (req, res, next) => {
+  router.post('/encryption-key/restore', confirmAction, async (req, res, next) => {
     try {
-      if (!(await checkCurrentPassword(req))) {
-        return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch' });
-      }
       const keyHex = await encryptionKeyBackup.restoreBackup(req.body.backup, req.body.backupPassword);
       encryptionKeyBackup.writeKeyToEnvFile(keyHex);
       process.env.NAVIDROME_ENCRYPTION_KEY = keyHex;
@@ -2095,18 +2076,15 @@ router.post('/change-password', sensitiveAdminLimiter, async (req, res, next) =>
     }
   });
 
-  router.post('/settings/2fa/totp/setup', sensitiveAdminLimiter, async (req, res, next) => {
+  router.post('/settings/2fa/totp/setup', confirmAction, async (req, res, next) => {
     try {
-      if (!(await checkCurrentPassword(req))) {
-        return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch' });
-      }
       const QRCode = require('qrcode');
       const totp = require('../lib/totp');
       const secret = totp.createSecret();
 
       const { rows } = await db.query('SELECT email, totp_enabled FROM users WHERE id = $1', [req.session.userId]);
       // Aktives TOTP nicht ersetzen lassen (sonst koennte eine uebernommene Session die
-      // Passwortpflicht beim Deaktivieren umgehen) -> erst deaktivieren, dann neu einrichten
+      // Bestätigung beim Deaktivieren umgehen) -> erst deaktivieren, dann neu einrichten
       if (rows[0]?.totp_enabled) {
         return res.status(409).json({ ok: false, error: 'TOTP ist bereits aktiv. Bitte zuerst deaktivieren.' });
       }
@@ -2118,6 +2096,7 @@ router.post('/change-password', sensitiveAdminLimiter, async (req, res, next) =>
       // Erst nach erfolgreicher Code-Pruefung verschluesselt in der DB speichern -> ein aktives Secret
       // wird nicht schon durch das blosse Starten der Einrichtung ueberschrieben
       req.session.pendingTotpSecret = secret;
+      req.session.pendingTotpUntil = Date.now() + 300000;
       req.session.pendingTotpAttempts = 0;
 
       res.json({ ok: true, data: { secret, qrcode: qrcodeUrl } });
@@ -2126,7 +2105,7 @@ router.post('/change-password', sensitiveAdminLimiter, async (req, res, next) =>
 
   router.post('/settings/2fa/totp/verify', sensitiveAdminLimiter, async (req, res, next) => {
     try {
-      const secret = req.session.pendingTotpSecret;
+      const secret = req.session.pendingTotpUntil > Date.now() && req.session.pendingTotpSecret;
       if (!secret) {
         return res.status(400).json({ ok: false, error: 'TOTP nicht eingerichtet' });
       }
@@ -2158,11 +2137,8 @@ router.post('/change-password', sensitiveAdminLimiter, async (req, res, next) =>
     } catch (err) { adminErr(res, next, err); }
   });
 
-  router.post('/settings/2fa/totp/disable', sensitiveAdminLimiter, async (req, res, next) => {
+  router.post('/settings/2fa/totp/disable', confirmAction, async (req, res, next) => {
     try {
-      if (!(await checkCurrentPassword(req))) {
-        return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch' });
-      }
       await db.query('UPDATE users SET totp_enabled = false, totp_secret = NULL, totp_last_timestep = NULL WHERE id = $1', [req.session.userId]);
       // Andere Sessions dieses Kontos beenden, wenn 2FA deaktiviert wird
       await db.query(
@@ -2174,12 +2150,8 @@ router.post('/change-password', sensitiveAdminLimiter, async (req, res, next) =>
     } catch (err) { adminErr(res, next, err); }
   });
 
-  router.post('/settings/2fa/webauthn/register-options', sensitiveAdminLimiter, async (req, res, next) => {
+  router.post('/settings/2fa/webauthn/register-options', confirmAction, async (req, res, next) => {
     try {
-      // Ein neuer Schluessel erlaubt passwortlosen Login -> nur mit aktuellem Passwort
-      if (!(await checkCurrentPassword(req))) {
-        return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch' });
-      }
       const { rows } = await db.query('SELECT email FROM users WHERE id = $1', [req.session.userId]);
       const user = rows[0];
       
@@ -2204,14 +2176,15 @@ router.post('/change-password', sensitiveAdminLimiter, async (req, res, next) =>
       
       // Challenge in der Session (nicht in users.webauthn_current_challenge): diese Spalte kann der
       // passwortlose Login-Ablauf ohne Anmeldung setzen und darf daher nicht fuer Registrierungen zaehlen
-      req.session.webauthnRegChallenge = options.challenge;
+      req.session.webauthnRegChallenge = { challenge: options.challenge, until: Date.now() + 300000 };
       res.json({ ok: true, data: options });
     } catch (err) { adminErr(res, next, err); }
   });
 
   router.post('/settings/2fa/webauthn/register-verify', async (req, res, next) => {
     try {
-      const expectedChallenge = req.session.webauthnRegChallenge;
+      const registration = req.session.webauthnRegChallenge;
+      const expectedChallenge = registration?.until > Date.now() && registration.challenge;
       // Nur einmal verwendbar
       delete req.session.webauthnRegChallenge;
       if (!expectedChallenge) return res.status(400).json({ ok: false, error: 'Kein Challenge aktiv' });
@@ -2241,11 +2214,8 @@ router.post('/change-password', sensitiveAdminLimiter, async (req, res, next) =>
     } catch (err) { adminErr(res, next, err); }
   });
   
-  router.delete('/settings/2fa/webauthn/:id', sensitiveAdminLimiter, async (req, res, next) => {
+  router.delete('/settings/2fa/webauthn/:id', confirmAction, async (req, res, next) => {
     try {
-      if (!(await checkCurrentPassword(req))) {
-        return res.status(401).json({ ok: false, error: 'Aktuelles Passwort falsch' });
-      }
       await db.query('DELETE FROM webauthn_credentials WHERE id = $1 AND user_id = $2', [req.params.id, req.session.userId]);
       await audit.log(req, 'webauthn_delete', 'user', req.session.userId);
       res.json({ ok: true });

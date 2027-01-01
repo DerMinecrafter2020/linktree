@@ -198,6 +198,12 @@
       const me = await window.api.me();
       if (!me || !me.id) throw new Error('Nicht angemeldet');
       setConnection('ok');
+      const deadline = Date.now() + me.remainingMs;
+      const checkExpiry = () => {
+        if (Date.now() >= deadline) location.replace('/login');
+      };
+      setTimeout(checkExpiry, Math.max(0, me.remainingMs));
+      document.addEventListener('visibilitychange', checkExpiry);
       // Benutzer-Menue in der Seitenleiste (js/admin-ui.js)
       document.dispatchEvent(new CustomEvent('admin-session', { detail: me }));
       return true;
@@ -1424,32 +1430,66 @@
     }
   }
 
-  // Fragt das aktuelle Passwort in einem Dialog ab (maskiert, anders als prompt()).
-  // Liefert das Passwort oder null bei Abbruch.
-  function askPassword(text) {
+  // Die API fordert für jede geschützte Aktion eine eigene Bestätigung an.
+  window.confirmAdminAction = (path, method, options) => {
     const dlg = $('#confirm-password-dialog');
     const form = $('#confirm-password-form');
-    if (!dlg || !form) return Promise.resolve(null);
-    $('#confirm-password-text').textContent = text;
-    form.password.value = '';
-    return new Promise((resolve) => {
+    if (dlg.open) throw new Error('Bitte zuerst die offene Bestätigung abschließen.');
+    const passkey = $('#confirm-passkey');
+    const error = $('#confirm-passkey-error');
+    error.textContent = '';
+    passkey.hidden = !(options && window.SimpleWebAuthnBrowser && window.PublicKeyCredential);
+    passkey.disabled = false;
+    const descriptions = {
+      '/admin/change-password': 'Admin-Passwort ändern',
+      '/admin/settings/2fa/totp/setup': 'Authenticator einrichten',
+      '/admin/settings/2fa/totp/disable': 'Authenticator deaktivieren',
+      '/admin/settings/2fa/webauthn/register-options': 'Neuen Passkey registrieren',
+      '/admin/settings/botguard': 'Bot-Schutz ändern',
+      '/admin/settings/botguard/sync': 'Sperrliste abgleichen',
+      '/admin/alert-settings': 'Sicherheitsmeldungen ändern',
+      '/admin/settings': 'Admin- und Benachrichtigungseinstellungen speichern',
+      '/admin/api-keys': 'API-Schlüssel erstellen',
+      '/admin/encryption-key/backup': 'Anwendungsschlüssel sichern',
+      '/admin/encryption-key/restore': 'Anwendungsschlüssel ersetzen',
+      '/admin/backups/s3/test': 'Schreibzugriff auf den Bucket testen',
+      '/admin/backups/s3': method === 'DELETE' ? 'S3-Verbindung entfernen' : 'S3-Ziel und Verschlüsselung speichern',
+    };
+    $('#confirm-password-text').textContent = descriptions[path] ||
+      (path.startsWith('/admin/api-keys/') ? 'API-Schlüssel löschen' :
+        method === 'DELETE' ? 'Passkey löschen' : 'Passkey umbenennen');
+    form.reset();
+    return new Promise(resolve => {
       const listeners = new AbortController();
-      const finish = (value) => {
+      const { signal } = listeners;
+      const finish = value => {
+        if (signal.aborted) return;
         listeners.abort();
-        form.password.value = '';
-        if (dlg.open) dlg.close();
+        form.reset();
+        dlg.close();
         resolve(value);
       };
-      form.addEventListener('submit', (e) => {
+      form.addEventListener('submit', e => {
         e.preventDefault();
-        finish(form.password.value || null);
-      }, { signal: listeners.signal });
-      $('#confirm-password-cancel')?.addEventListener('click', () => finish(null), { signal: listeners.signal });
-      dlg.addEventListener('close', () => finish(null), { signal: listeners.signal });
+        finish({ password: form.password.value });
+      }, { signal });
+      passkey.addEventListener('click', async () => {
+        passkey.disabled = true;
+        try {
+          const assertion = await window.SimpleWebAuthnBrowser.startAuthentication(options);
+          finish({ assertion });
+        } catch {
+          if (signal.aborted) return;
+          error.textContent = 'Passkey nicht bestätigt. Versuche es erneut oder nutze dein Passwort.';
+          passkey.disabled = false;
+        }
+      }, { signal });
+      $('#confirm-password-cancel').addEventListener('click', () => finish(null), { signal });
+      dlg.addEventListener('cancel', () => finish(null), { signal });
       dlg.showModal();
-      form.password.focus();
+      (passkey.hidden ? form.password : passkey).focus();
     });
-  }
+  };
 
   function bindData() {
     const s3Form = $('#s3-form');
@@ -1542,14 +1582,9 @@
             body.pq_public_key = pem;
           }
         } else if (pqActive) body.pq_enabled = false;
-        const password = await askPassword(action === 'remove'
-          ? 'Zugangsdaten aus OpenWeb entfernen? Alle Dateien im Bucket bleiben erhalten. Bitte mit deinem Admin-Passwort bestätigen.'
-          : pqActive && !body.pq_enabled ? 'Post-Quantum-Schutz für neue S3-Backups ausschalten? Bestätige mit deinem Admin-Passwort.'
-          : pqActive && body.pq_public_key ? 'Öffentlichen Schlüssel ersetzen? Ältere Backups benötigen weiterhin den bisherigen privaten Schlüssel. Bestätige mit deinem Admin-Passwort.'
-          : 'Bitte bestätige das S3-Ziel mit deinem aktuellen Admin-Passwort.');
-        if (!password) return;
-        const data = action === 'remove' ? await window.api.disconnectBackupS3(password)
-          : await window.api.saveBackupS3({ ...body, password });
+        if (action !== 'remove' && pqActive && (!body.pq_enabled || body.pq_public_key) &&
+            !confirm('Post-Quantum-Schutz ändern? Ältere Backups benötigen weiterhin den bisherigen privaten Schlüssel.')) return;
+        const data = action === 'remove' ? await window.api.disconnectBackupS3() : await window.api.saveBackupS3(body);
         dirty = false;
         showS3(data);
         result.textContent = action === 'remove' ? 'Verbindung entfernt.' : 'Einstellungen gespeichert.';
@@ -1583,14 +1618,13 @@
       status.textContent = 'Schlüssel-Backup wird erstellt …';
       status.classList.remove('error');
       try {
-        const result = await window.api.createEncryptionKeyBackup(String(fd.get('password') || ''), backupPassword);
+        const result = await window.api.createEncryptionKeyBackup(backupPassword);
         downloadJSON(result.backup, `openweb-encryption-key-backup-${new Date().toISOString().slice(0, 10)}.json`);
         status.textContent = 'Backup heruntergeladen. Bewahre Datei und Passphrase getrennt und offline auf.';
         form.reset();
       } catch (err) {
         status.textContent = 'Backup konnte nicht erstellt werden: ' + err.message;
         status.classList.add('error');
-        form.password.value = '';
         form.backupPassword.value = '';
         form.backupPasswordConfirm.value = '';
       }
@@ -1615,7 +1649,6 @@
       try {
         const backup = JSON.parse(await file.text());
         await window.api.restoreEncryptionKey({
-          password: String(fd.get('password') || ''),
           backupPassword: String(fd.get('backupPassword') || ''),
           backup,
         });
@@ -1624,7 +1657,6 @@
       } catch (err) {
         status.textContent = 'Wiederherstellung fehlgeschlagen: ' + err.message;
         status.classList.add('error');
-        form.password.value = '';
         form.backupPassword.value = '';
       }
     });
@@ -1930,14 +1962,13 @@
     $('#change-password-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const current = fd.get('currentPassword');
       const next = fd.get('newPassword');
-      if (!current || !next || String(next).length < 8) {
-        toast('Aktuelles und neues Passwort (min. 8 Zeichen) erforderlich', true);
+      if (!next || String(next).length < 8) {
+        toast('Neues Passwort (min. 8 Zeichen) erforderlich', true);
         return;
       }
       try {
-        await window.api.changePassword(current, next);
+        await window.api.changePassword(next);
         e.target.reset();
         toast('✅ Passwort geändert');
       } catch (err) { toast('Fehler: ' + err.message, true); }
@@ -1988,10 +2019,8 @@
     }
     
     $('#totp-setup-btn')?.addEventListener('click', async () => {
-      const password = await askPassword('Zum Einrichten von TOTP bitte dein aktuelles Passwort eingeben.');
-      if (!password) return;
       try {
-        const data = await window.api.setupTotp(password);
+        const data = await window.api.setupTotp();
         $('#totp-qrcode').src = data.qrcode;
         $('#totp-secret-text').textContent = data.secret;
         $('#totp-setup-container').hidden = false;
@@ -2017,20 +2046,16 @@
     
     $('#totp-disable-btn')?.addEventListener('click', async () => {
       if (!confirm('Sicher, dass du TOTP deaktivieren willst?')) return;
-      const password = await askPassword('Zum Deaktivieren von TOTP bitte dein aktuelles Passwort eingeben.');
-      if (!password) return;
       try {
-        await window.api.disableTotp(password);
+        await window.api.disableTotp();
         toast('TOTP deaktiviert.');
         load2faStatus();
       } catch (err) { toast('Fehler: ' + err.message, true); }
     });
     
     $('#webauthn-register-btn')?.addEventListener('click', async () => {
-      const password = await askPassword('Zum Hinzufügen eines Security Keys bitte dein aktuelles Passwort eingeben.');
-      if (!password) return;
       try {
-        const options = await window.api.getWebauthnRegisterOptions(password);
+        const options = await window.api.getWebauthnRegisterOptions();
         const { startRegistration } = window.SimpleWebAuthnBrowser;
         const authResp = await startRegistration(options);
         await window.api.verifyWebauthnRegister(authResp);
@@ -2046,10 +2071,8 @@
       if (e.target.classList.contains('delete-webauthn')) {
         const id = e.target.dataset.id;
         if (!confirm('Diesen Schlüssel wirklich löschen?')) return;
-        const password = await askPassword('Zum Löschen des Schlüssels bitte dein aktuelles Passwort eingeben.');
-        if (!password) return;
         try {
-          await window.api.deleteWebauthn(id, password);
+          await window.api.deleteWebauthn(id);
           toast('Schlüssel gelöscht.');
           load2faStatus();
         } catch (err) { toast('Fehler: ' + err.message, true); }

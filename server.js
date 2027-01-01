@@ -330,14 +330,16 @@ async function finalizeApp() {
       resave: false,
       saveUninitialized: false,
       name: 'openweb.sid',
-      rolling: true,
+      rolling: false,
       cookie: {
-        maxAge: parseInt(process.env.SESSION_MAX_AGE_MS || '86400000', 10),
+        maxAge: require('./lib/admin-session').maxAge,
         httpOnly: true,
         secure: NODE_ENV === 'production',
         sameSite: 'lax',
       },
     }));
+
+    app.use(require('./lib/admin-session').enforceExpiry);
 
     // Öffentliches Rate-Limiting (ausgenommen Login, das eigenen Limiter hat)
     const rateLimit = require('express-rate-limit');

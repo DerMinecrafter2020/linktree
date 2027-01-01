@@ -1,0 +1,82 @@
+/* Profilzeile und kompakte Angaben, auch in der Admin-Vorschau. */
+.profile-facts {
+  --fact-blue: #63d7eb;
+  --fact-pink: #eeabe7;
+  --fact-gold: #f6d5aa;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+  max-width: min(100%, 34rem);
+  margin: .85rem auto .3rem;
+  font: inherit;
+  font-size: .925rem;
+  line-height: 1.4;
+}
+.profile-facts[hidden], #confirm-passkey[hidden],
+.fact-preview .profile-facts:not([hidden]) + small { display: none; }
+.profile-facts .fact-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: inherit;
+  align-items: baseline;
+  gap: .3rem 1rem;
+  width: 100%;
+  margin-bottom: .35rem;
+  font-size: 1.08em;
+}
+.profile-facts .fact {
+  display: inline-flex;
+  align-items: center;
+  gap: .5em;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.profile-facts > .fact {
+  border-radius: 2rem;
+  padding: .38em .9em;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 5%, transparent);
+}
+.profile-facts svg {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+  color: var(--fact-pink);
+}
+.profile-facts .place, .profile-facts :is(.age, .place) svg { color: var(--fact-blue); }
+.profile-facts .pronouns { font-style: italic; color: var(--fact-pink); }
+.profile-facts .work svg { color: var(--fact-gold); }
+:root[data-theme="light"] .home .profile-facts {
+  --fact-blue: #00677e; --fact-pink: #963173; --fact-gold: #875000;
+}
+:root[data-theme="win11"] .home .profile-facts {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  margin-inline: 0;
+}
+.fact-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1rem;
+  align-items: center;
+}
+.fact-fields label { min-width: 0; }
+.fact-preview {
+  background: var(--ds-hover);
+  border-radius: 1rem;
+  padding: 1rem;
+  text-align: center;
+}
+.fact-preview .profile-facts { margin-block: 0; }
+@media (max-width: 560px) {
+  .fact-fields { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+  .profile-facts { font-size: .86rem; gap: .4rem; }
+}

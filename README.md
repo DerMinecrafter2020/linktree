@@ -8,6 +8,10 @@ Neu in 4.3 ist der optionale Post-Quantum-Schutz für S3-Backups. Wenn du bereit
 
 ## Funktionen
 
+Unter **Admin → Profil → Profilangaben und Geburtstag** kannst du Pronomen, Ort, Beziehungsstatus und Beruf mit Symbolen ergänzen. Alter und Countdown sind getrennt schaltbar. Wer beide Angaben sieht, kann das Geburtsdatum ableiten. Die Berechnung folgt der Berliner Zeit. Geburtstage am 29. Februar zählen in normalen Jahren am 28. Februar.
+
+Die Admin-Anmeldung gilt höchstens 24 Stunden ab Login, auch bei laufender Nutzung. Für Sicherheitsänderungen bestätigst du jede Aktion mit deinem aktuellen Passwort oder einem registrierten Passkey mit PIN oder Biometrie.
+
 | Admin-Bereich | Was du dort einstellen oder prüfen kannst |
 | --- | --- |
 | Profil | Profilbild, Bio, Status, Instagram-Abgleich für Business- und Creator-Konten, Link-Vorschau für Messenger, Tag- und Nachtwechsel nach Besucherzeit, eigenes Hintergrundbild, saisonale Effekte und Bento-Layout |
@@ -151,7 +155,7 @@ Mit `npm run dev` startet der [Watch-Modus von Node.js](https://nodejs.org/api/c
 1. Sichere zuerst unter **Daten → Verschlüsselungsschlüssel sichern** den Anwendungsschlüssel. Bewahre die Schlüsseldatei und ihre Passphrase getrennt vom Bucket auf.
 2. Lege einen privaten Bucket an. Gib einem eigenen Zugang nur [Schreibrecht für Objekte](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html) im vorgesehenen Ordner, beispielsweise `s3:PutObject` auf `arn:aws:s3:::mein-bucket/openweb/*`. Lege die Aufbewahrungsdauer direkt beim Anbieter fest.
 3. Öffne **Daten → S3-Backups**. Trage Bucket, Region, Ordner, Access Key ID und Secret Access Key ein. Lass bei Amazon S3 den Endpunkt leer. Nutze bei anderen Anbietern deren HTTPS-Endpunkt ohne Bucket oder Pfad, zum Beispiel `https://s3.example.org:9000`. Aktiviere bei Bedarf Path-Style. Beide Schlüssel werden zusammen verschlüsselt in der Datenbank gespeichert.
-4. Speichere zunächst mit deaktiviertem Upload und bestätige mit dem Admin-Passwort. **Schreibzugriff testen** legt im Zielordner die Datei `openweb-write-test.json` an oder ersetzt sie. Der Test enthält keine Profildaten.
+4. Speichere zunächst mit deaktiviertem Upload und bestätige mit Passkey oder Admin-Passwort. **Schreibzugriff testen** legt im Zielordner die Datei `openweb-write-test.json` an oder ersetzt sie. Der Test enthält keine Profildaten.
 5. Aktiviere die S3-Kopie, speichere erneut und klicke auf **Jetzt Backup erstellen**. Bei unverändertem Endpunkt bleiben beide Schlüsselfelder leer. Prüfe den letzten Upload im Formular.
 
 OpenWeb legt für jedes neue Backup beim Start, um 03:00 Uhr und beim manuellen Sichern eine eigene Datei mit Zeitstempel und zufälliger ID an. Vorhandene lokale Backups werden nicht nachträglich hochgeladen. Bei einem Fehler bleibt die lokale JSON-Datei erhalten. Der Upload wird bei vorübergehenden Fehlern bis zu dreimal versucht. Danach greifen die eingerichteten Backup-Warnungen. Das Entfernen der Verbindung löscht nur die Einstellungen in OpenWeb.
@@ -191,7 +195,7 @@ Navidrome-Benutzername und -Passwort, Music-Assistant-Token, Spotify-Client-Secr
 
 Im Admin-Panel unter **Daten → Verschlüsselungsschlüssel sichern** eine Backup-Datei erstellen. Dafür wird eine eigene Wiederherstellungs-Passphrase mit mindestens 16 Zeichen festgelegt. **Backup-Datei und Passphrase getrennt und außerhalb des Servers aufbewahren.** Die regulären JSON-Backups enthalten den Verschlüsselungsschlüssel absichtlich nicht.
 
-Wenn die App noch läuft, den Schlüssel im selben Admin-Bereich mit der Backup-Datei, der Wiederherstellungs-Passphrase und dem aktuellen Admin-Passwort wiederherstellen. Wenn OpenWeb wegen eines fehlenden oder ungültigen Schlüssels nicht startet, im Projektverzeichnis ausführen:
+Wenn die App noch läuft, den Schlüssel im selben Admin-Bereich mit der Backup-Datei, der Wiederherstellungs-Passphrase und einer Bestätigung per Passkey oder Admin-Passwort wiederherstellen. Wenn OpenWeb wegen eines fehlenden oder ungültigen Schlüssels nicht startet, im Projektverzeichnis ausführen:
 
 ```bash
 node scripts/restore-encryption-key.js /pfad/zum/openweb-encryption-key-backup.json

@@ -74,7 +74,20 @@
     if (src) picture.src = src;
     else picture.removeAttribute('src');
   }
+  const facts = id('facts-options');
+  function previewFacts() {
+    const data = Object.fromEntries(new FormData(facts));
+    facts.elements.birth_date.required = Boolean(data.show_age || data.show_birthday);
+    const labels = {
+      'facts.year': '{n} Jahr', 'facts.years': '{n} Jahre', 'facts.today': 'Heute Geburtstag!',
+      'facts.tomorrow': 'Morgen Geburtstag', 'facts.days': 'in {n} Tagen', 'facts.birthday': 'Geburtstag',
+    };
+    window.ProfileBadges.render(id('facts-preview'), { ...data, ...window.ProfileBadges.birthday(data) },
+      (key, vars) => labels[key].replace('{n}', vars?.n));
+  }
+
   function refreshFields() {
+    previewFacts();
     id('theme-times').hidden = !appearance.elements.auto_theme.checked;
     live.elements.discord_recent.disabled = !live.elements.discord_live.checked;
     const values = wallpaper.elements;
@@ -257,6 +270,12 @@
     notify = context.toast;
     reloadLinks = context.reloadLinks;
     const { onTabShown } = context;
+    facts.elements.birth_date.max = window.ProfileBadges.today();
+    const names = { pin: 'Standort', calendar: 'Kalender', heart: 'Herz', work: 'Koffer',
+      cake: 'Torte', star: 'Stern', music: 'Musik', none: 'Ohne Symbol' };
+    for (const select of facts.querySelectorAll('select')) {
+      for (const icon of window.ProfileBadges.icons) select.add(new Option(names[icon], icon));
+    }
     for (const prefix of ['day', 'night']) {
       const theme = appearance.elements[prefix + '_theme'];
       window.OpenWebThemes.list.forEach(o => theme.add(new Option(o.label, o.id)));
