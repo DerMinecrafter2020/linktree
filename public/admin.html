@@ -326,13 +326,32 @@
           <h3>Wetter</h3>
           <form id="weather-options" class="form">
             <label class="row"><input type="checkbox" name="enabled" checked disabled />
-              <span>Wetter für Oberursel (TS) über den Teilen-Buttons anzeigen</span>
+              <span>Wetter über den Teilen-Buttons anzeigen</span>
             </label>
-            <small class="hint">Aktualisierung alle 30 Minuten bei geöffnetem Profil. Der Wetterort ist unabhängig vom Textfeld „Ort“.</small>
+            <div class="weather-location">
+              <strong>Wetterstandort</strong>
+              <span id="weather-location-current">Wird geladen …</span>
+              <div class="weather-search">
+                <input type="search" id="weather-query" aria-label="Ort oder Postleitzahl" placeholder="Ort oder Postleitzahl" maxlength="100" autocomplete="off" disabled />
+                <button type="button" class="btn ghost" id="weather-search" disabled>Suchen</button>
+              </div>
+              <label id="weather-matches" hidden><span>Treffer auswählen</span>
+                <select id="weather-places"></select>
+              </label>
+              <small class="hint">Ortssuche über <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a> und <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>. Die Auswahl ändert den Profiltext „Ort“ nicht.</small>
+            </div>
+            <small class="hint">Aktualisierung alle 30 Minuten bei geöffnetem Profil. Die Uhrzeit entspricht der Ortszeit am Wetterstandort.</small>
             <label><span>Wetterdienst</span>
               <select name="provider" disabled>
                 <option value="openweather">OpenWeatherMap · mit API-Key</option>
                 <option value="openmeteo">Open-Meteo · ohne API-Key</option>
+                <option value="dwd">DWD · Messstation via Bright Sky</option>
+              </select>
+            </label>
+            <label><span>Temperatur auf der Profilseite</span>
+              <select name="digits" disabled>
+                <option value="1">Eine Nachkommastelle · 1,8 °C</option>
+                <option value="0">Ganze Grad · 2 °C</option>
               </select>
             </label>
             <label id="weather-key-field"><span>OpenWeatherMap-API-Key</span>
@@ -344,7 +363,9 @@
               <button type="button" class="btn ghost" id="weather-test" disabled>Verbindung prüfen</button>
               <button type="button" class="btn ghost" id="weather-remove" hidden>API-Key entfernen</button>
             </div>
+            <button type="button" class="btn ghost" id="weather-compare" disabled>Wetterdienste vergleichen</button>
             <p class="hint" role="status" id="weather-result"></p>
+            <div id="weather-comparison" hidden></div>
           </form>
         </div>
 

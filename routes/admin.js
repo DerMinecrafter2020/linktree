@@ -78,7 +78,9 @@ router.delete('/settings/weather', confirmAction, weatherAction(async req => {
   await audit.log(req, 'weather_remove', 'profile', 1);
   return data;
 }));
-router.post('/settings/weather/test', weatherAction(req => weather.testConnection(req.body?.api_key, req.body?.provider)));
+router.post('/settings/weather/locations', weatherAction(req => weather.searchLocations(req.body?.query)));
+router.post('/settings/weather/test', weatherAction(req =>
+  weather.testConnection(req.body?.api_key, req.body?.provider, req.body?.location)));
 
 router.param('id', (req, res, next, id) => {
   if (!/^\d+$/.test(id) && !/^[0-9a-fA-F-]{36}$/.test(id)) {

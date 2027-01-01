@@ -239,8 +239,9 @@ router.get('/profile', requirePublicProfile, async (req, res, next) => {
 router.get('/profile/weather', requirePublicProfile, async (req, res, next) => {
   try {
     res.set('Cache-Control', 'private, no-store');
-    const { show_weather, weather_provider } = await features.getOptions();
-    const data = show_weather ? await require('../lib/weather').getWeather(weather_provider) : null;
+    const { show_weather, weather_provider, weather_location, weather_digits } = await features.getOptions();
+    const data = show_weather ? await require('../lib/weather').getWeather(weather_provider, weather_location) : null;
+    if (data) data.digits = weather_digits;
     res.json({ ok: true, data });
   } catch (err) { next(err); }
 });

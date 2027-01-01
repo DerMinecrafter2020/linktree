@@ -606,6 +606,23 @@ button.sb-menu-item:hover { background: var(--ds-hover); }
 .btn-group .btn:last-child { border-radius: 0 var(--ds-radius) var(--ds-radius) 0; }
 .btn-group .btn.primary { position: relative; z-index: 1; background: var(--ds-hover); border-color: var(--ds-border); color: var(--ds-text-strong); }
 .form-actions { gap: 0.5rem; }
+#weather-options .weather-location { display: grid; gap: .55rem; min-width: 0; }
+#weather-location-current { color: var(--ds-accent); overflow-wrap: anywhere; }
+#weather-options .weather-search { display: flex; align-items: center; gap: .5rem; }
+#weather-query, #weather-matches { min-width: 0; }
+#weather-comparison:not([hidden]) { display: grid; gap: .6rem; }
+.weather-reading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .4rem;
+  padding: .8rem;
+  border-radius: 12px;
+  background: var(--ds-hover);
+}
+.weather-reading .weather-value { font-variant-numeric: tabular-nums; color: var(--ds-accent); }
+.weather-reading small { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.weather-reading button { justify-self: start; }
 #weather-options .form-actions .btn { flex: 1 0 auto; justify-content: center; }
 .toolbar { gap: 0.6rem; margin-bottom: 1rem; }
 

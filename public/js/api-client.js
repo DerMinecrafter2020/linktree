@@ -104,6 +104,7 @@
     saveAdminSettings: (settings) => post('/admin/settings', settings),
     testDiscordWebhook: () => post('/admin/settings/discord/test'),
 
+    searchWeatherLocations: query => post('/admin/settings/weather/locations', { query }),
     saveWeather: data => put('/admin/settings/weather', data),
     removeWeather: () => del('/admin/settings/weather', {}),
     testWeather: data => post('/admin/settings/weather/test', data),

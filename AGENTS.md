@@ -218,10 +218,16 @@ Darstellung in Admin-Vorschau und Profil. Die API prüft season und season_inten
 lib/site-features.js. Automatik nach Berliner Zeit, Karneval und Ostern relativ zum
 Ostersonntag. Bewegung nur per CSS, bei reduzierter Bewegung oder erzwungenen Farben aus.
 
-**Profilwetter** für Oberursel (TS) wird über /api/profile/weather geladen. Die Karte
+**Profilwetter** wird über /api/profile/weather geladen. Ortssuche per POST /api/admin/settings/weather/locations
+über Open-Meteo Geocoding. weather_location in site_features.options enthält label, lat, lon, timezone und optional elevation.
+Ohne Auswahl gilt Oberursel (TS). Standort nur im Admin ausgeben, öffentlich nur localTime für die Ortszeit. Die Karte
 „Wetter“ nutzt /api/admin/settings/weather (PUT/DELETE mit confirmAction, POST /test).
-weather_provider in site_features.options ist openweather (Standard für Altbestand) oder
-openmeteo (ohne Key). Anbieter und Aktivierung nur über die Wetterroute ändern.
+weather_provider in site_features.options ist openweather (Standard für Altbestand), openmeteo
+oder dwd (Bright Sky). Anbieter, Aktivierung und weather_digits (0 oder 1) nur über die
+Wetterroute ändern. Für DWD zuerst aktive SYNOP-Stationen in 30 km Umkreis suchen, bei
+bekannter Ortshöhe Stationen innerhalb ±150 m bevorzugen. Die Temperaturstation anhand
+fallback_source_ids.temperature bzw. source_id bestimmen und nur im Admin anzeigen.
+Der Vergleich nutzt die einzelnen Testaufrufe und verändert weder Einstellungen noch Cache.
 Den verschlüsselten Schlüssel in site_features.weather_key_encrypted nur für OpenWeatherMap
 auslesen, bei Anbieterwechsel behalten. Abruf-URLs nie loggen. lib/weather.js teilt Abrufe
 für 30 Minuten, bei Fehlern fünf Minuten bis zum nächsten Versuch und höchstens zwei Stunden

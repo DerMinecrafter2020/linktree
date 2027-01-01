@@ -31,7 +31,7 @@ test('Key wird verschlüsselt, beim Ändern erhalten und nie als Profiloption au
   assert.equal(features.validatePatch({ show_weather: true }), null);
   await assert.rejects(weather.saveSettings({ enabled: true }), /hinterlegen/);
   await assert.rejects(weather.saveSettings({ enabled: true, api_key: 'x' }), /gültigen/);
-  assert.deepEqual(await weather.saveSettings({ enabled: true, api_key: secret }), { configured: true, enabled: true, provider: 'openweather' });
+  assert.deepEqual(await weather.saveSettings({ enabled: true, api_key: secret }), { configured: true, enabled: true, provider: 'openweather', location: weather.defaultLocation });
   assert.ok(crypto.isEncrypted(stored));
   assert.equal(crypto.decrypt(stored), secret);
   const admin = await features.getOptions();
@@ -89,7 +89,7 @@ test('Oberursel teilt Abrufe, aktualisiert nach 30 Minuten und begrenzt das Date
     return { ok: online, json: async () => current };
   });
   const [first, second] = await Promise.all([getWeather(), getWeather()]);
-  assert.deepEqual(first, { provider: 'openweather', time: now, temperature: 0, condition: 'snow', day: true, refreshMs: 30 * minute });
+  assert.deepEqual(first, { provider: 'openweather', time: now, localTime: '11:00', temperature: 0, condition: 'snow', day: true, refreshMs: 30 * minute });
   assert.deepEqual(second, first);
   now += 29 * minute;
   assert.equal((await getWeather()).refreshMs, minute);
@@ -127,7 +127,8 @@ test('Open-Meteo nutzt keine Zugangsdaten und übernimmt keine OpenWeatherMap-We
     return { ok: true, json: async () => ({ current }) };
   });
   const result = await weather.testConnection(secret, 'openmeteo');
-  assert.deepEqual(result, { provider: 'openmeteo', day: true, temperature: 12.5, condition: 'rain', time: current.time * 1000 });
+  assert.match(result.localTime, /^\d\d:\d\d$/);
+  assert.deepEqual(result, { provider: 'openmeteo', localTime: result.localTime, day: true, temperature: 12.5, condition: 'rain', time: current.time * 1000 });
   current.weather_code = 0;
   current.is_day = 0;
   const data = await weather.getWeather('openmeteo');
@@ -137,6 +138,107 @@ test('Open-Meteo nutzt keine Zugangsdaten und übernimmt keine OpenWeatherMap-We
   assert.equal(query.mock.callCount(), 0);
   assert.equal(request.mock.callCount(), 2);
   current.weather_code = 100;
-  await assert.rejects(weather.testConnection('', 'openmeteo'), /keine aktuellen/);
+  await assert.rejects(weather.testConnection('', 'openmeteo'), /keine aktuellen/i);
   await assert.rejects(weather.testConnection('', 'other'), /Unbekannter/);
+});
+
+test('Ortssuche sendet nur den Suchtext und liefert auswählbare Orte mit Zeitzone', async t => {
+  const request = t.mock.method(global, 'fetch', async () => ({ ok: true, json: async () => ({ results: [
+    { name: 'Hamburg', latitude: 53.55, longitude: 9.99, timezone: 'Europe/Berlin', country: 'Deutschland' },
+    { name: 'Ohne Position' },
+  ] }) }));
+  await assert.rejects(weather.searchLocations(' '), /Ortsnamen/);
+  const hits = await weather.searchLocations('  Hamburg  ');
+  assert.deepEqual(hits, [{ label: 'Hamburg, Deutschland', lat: 53.55, lon: 9.99, timezone: 'Europe/Berlin' }]);
+  assert.equal(request.mock.callCount(), 1);
+  const [url, options] = request.mock.calls[0].arguments;
+  assert.equal(url.hostname, 'geocoding-api.open-meteo.com');
+  assert.equal(url.searchParams.get('name'), 'Hamburg');
+  assert.equal(url.searchParams.has('appid'), false);
+  assert.equal(options.redirect, 'error');
+});
+
+test('Standort und Zeitzone gelten für beide Anbieter, ohne den Ort öffentlich auszugeben', async t => {
+  const now = Date.UTC(2027, 6, 1, 12);
+  t.mock.method(Date, 'now', () => now);
+  const location = { label: 'New York', lat: 40.71, lon: -74.01, timezone: 'America/New_York' };
+  const options = await features.getOptions({ query: async () => ({ rows: [{ options: { weather_location: location } }] }) });
+  assert.deepEqual(options.weather_location, location);
+  assert.equal('weather_location' in features.publicOptions(options), false);
+  assert.equal(features.validatePatch({ weather_location: location }), null);
+  const request = t.mock.method(global, 'fetch', async () => ({ ok: true, json: async () => ({
+    current: { time: now / 1000, temperature_2m: 21, weather_code: 3, is_day: 1 },
+    dt: now / 1000, main: { temp: 21 }, weather: [{ id: 804, icon: '04d' }],
+  }) }));
+  const first = await weather.getWeather('openmeteo', location);
+  assert.equal(first.localTime, '08:00');
+  for (const key of ['location', 'label', 'lat', 'lon', 'timezone']) assert.ok(!(key in first));
+  const other = await weather.getWeather('openmeteo', weather.defaultLocation);
+  assert.equal(other.localTime, '14:00');
+  const tested = await weather.testConnection(secret, 'openweather', location);
+  assert.equal(tested.localTime, '08:00');
+  const urls = request.mock.calls.map(call => call.arguments[0]);
+  assert.equal(urls[0].searchParams.get('latitude'), '40.71');
+  assert.equal(urls[0].searchParams.get('longitude'), '-74.01');
+  assert.equal(urls[1].searchParams.get('latitude'), '50.20731');
+  assert.equal(urls[2].searchParams.get('lat'), '40.71');
+  assert.equal(urls[2].searchParams.get('lon'), '-74.01');
+});
+
+test('Ungültige Wetterstandorte werden vor Speichern und Verbindungstest abgelehnt', async () => {
+  for (const bad of [{ lat: 91 }, { lon: -181 }, { lat: null }, { label: '' }, { timezone: 'unbekannt' }]) {
+    const location = { ...weather.defaultLocation, ...bad };
+    await assert.rejects(weather.saveSettings({ provider: 'openmeteo', enabled: true, location }), weather.WeatherError);
+    await assert.rejects(weather.testConnection('', 'openmeteo', location), weather.WeatherError);
+  }
+});
+
+test('DWD bevorzugt ähnliche Höhen, nennt die Temperaturstation nur im Admin und nutzt keinen Key', async t => {
+  const now = Date.UTC(2027, 0, 1, 16, 30);
+  t.mock.method(Date, 'now', () => now);
+  const last_record = new Date(now).toISOString();
+  const sources = [
+    { id: 1, station_name: 'Nah', distance: 4000, height: 255 },
+    { id: 2, station_name: 'Berg', distance: 9400, height: 822 },
+    { id: 3, station_name: 'Stadt', distance: 11000, height: 121 },
+    { id: 4, station_name: 'Fern', distance: 31000, height: 200 },
+  ].map(source => ({ ...source, last_record, observation_type: 'synop' }));
+  const reading = { source_id: 1, fallback_source_ids: { temperature: 3 }, temperature: 1.8,
+    icon: 'sleet', timestamp: last_record };
+  const query = t.mock.method(db, 'query', async () => { throw new Error('Kein Key erwartet'); });
+  const request = t.mock.method(global, 'fetch', async url => ({
+    ok: true, json: async () => url.pathname === '/sources' ? { sources } : { weather: reading },
+  }));
+  const result = await weather.testConnection(secret, 'dwd');
+  assert.equal(result.temperature, 1.8);
+  assert.equal(result.condition, 'sleet');
+  assert.deepEqual(result.station, { name: 'Stadt', distance: 11000, height: 121 });
+  assert.equal(request.mock.calls[1].arguments[0].searchParams.get('source_id'), '1,3,2');
+  const publicData = await weather.getWeather('dwd');
+  assert.equal(publicData.temperature, 1.8);
+  assert.equal(publicData.localTime, '17:30');
+  assert.ok(!('station' in publicData));
+  for (const call of request.mock.calls) {
+    const [url, opts] = call.arguments;
+    assert.equal(url.hostname, 'api.brightsky.dev');
+    assert.ok(!String(url).includes(secret));
+    assert.equal(opts.redirect, 'error');
+  }
+  assert.equal(query.mock.callCount(), 0);
+  reading.temperature = null;
+  await assert.rejects(weather.testConnection('', 'dwd'), /Temperatur/);
+  sources.length = 0;
+  await assert.rejects(weather.testConnection('', 'dwd'), /30 km/);
+});
+
+test('DWD ist ohne Schlüssel aktivierbar, Rundung erlaubt nur null oder eine Nachkommastelle', async () => {
+  const options = await features.getOptions({ query: async () => ({ rows: [{
+    options: { weather_provider: 'dwd', show_weather: true, weather_digits: 0 }, weather_configured: false,
+  }] }) });
+  assert.equal(options.weather_provider, 'dwd');
+  assert.equal(options.show_weather, true);
+  assert.equal(options.weather_digits, 0);
+  for (const digits of [-1, 2, '0', false, null]) {
+    await assert.rejects(weather.saveSettings({ provider: 'dwd', enabled: true, digits }), /Nachkommastellen/);
+  }
 });

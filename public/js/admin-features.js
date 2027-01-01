@@ -137,20 +137,118 @@
   const weather = id('weather-options');
   const weatherKey = weather.elements.api_key;
   const weatherResult = id('weather-result');
-  let hasWeatherKey = false;
-  function syncWeatherProvider() {
-    const meteo = weather.elements.provider.value === 'openmeteo';
-    id('weather-key-field').hidden = meteo;
-    weatherKey.disabled = meteo;
-    weatherKey.required = !meteo && !hasWeatherKey;
-    id('weather-key-hint').textContent = meteo
-      ? 'Für nicht kommerzielle Nutzung ohne Anmeldung.' + (hasWeatherKey ? ' Dein OpenWeatherMap-Key bleibt gespeichert.' : '')
-      : hasWeatherKey ? 'API-Key verschlüsselt gespeichert. Zum Ersetzen einen neuen Key eingeben.'
-        : 'Bitte OpenWeatherMap-API-Key eingeben oder Open-Meteo wählen.';
-    id('weather-remove').hidden = !hasWeatherKey || meteo;
+  const weatherQuery = id('weather-query');
+  const weatherPlaces = id('weather-places');
+  let weatherLocation;
+  let locations = [];
+
+  function selectLocation(location) {
+    weatherLocation = location;
+    id('weather-location-current').textContent = location.label;
+    weatherQuery.value = '';
+    id('weather-matches').hidden = true;
+    locations = [];
   }
 
-  function showWeather(configured, enabled, provider) {
+  async function searchWeather() {
+    if (weather.dataset.busy) return;
+    if (weatherQuery.value.trim().length < 2) {
+      weatherResult.textContent = 'Bitte mindestens zwei Zeichen eingeben.';
+      weatherQuery.focus();
+      return;
+    }
+    weather.dataset.busy = '1';
+    weatherResult.classList.remove('error');
+    weatherResult.textContent = 'Orte werden gesucht …';
+    id('weather-matches').hidden = true;
+    for (const control of weather.elements) control.disabled = true;
+    try {
+      locations = await api.searchWeatherLocations(weatherQuery.value.trim());
+      weatherPlaces.replaceChildren(new Option('Bitte auswählen …', ''));
+      locations.forEach((place, index) => weatherPlaces.add(new Option(place.label, String(index))));
+      id('weather-matches').hidden = !locations.length;
+      weatherResult.textContent = locations.length ? 'Bitte einen Ort auswählen.' : 'Kein Treffer. Versuche einen anderen Ort oder eine Postleitzahl.';
+    } catch (err) {
+      weatherResult.textContent = err.message;
+      weatherResult.classList.add('error');
+    } finally {
+      delete weather.dataset.busy;
+      for (const control of weather.elements) control.disabled = false;
+      syncWeatherProvider();
+      if (!id('weather-matches').hidden) weatherPlaces.focus();
+      else weatherQuery.focus();
+    }
+  }
+
+  let hasWeatherKey = false;
+  const comparison = id('weather-comparison');
+  const providers = { dwd: 'DWD · Bright Sky', openmeteo: 'Open-Meteo', openweather: 'OpenWeatherMap' };
+
+  function syncWeatherProvider() {
+    const provider = weather.elements.provider.value;
+    const needsKey = provider === 'openweather';
+    id('weather-key-field').hidden = !needsKey;
+    weatherKey.disabled = !needsKey;
+    weatherKey.required = needsKey && !hasWeatherKey;
+    if (needsKey) {
+      id('weather-key-hint').textContent = hasWeatherKey
+        ? 'API-Key verschlüsselt gespeichert. Zum Ersetzen einen neuen Key eingeben.'
+        : 'Bitte OpenWeatherMap-API-Key eingeben oder einen Dienst ohne Key wählen.';
+    } else {
+      const hint = provider === 'dwd'
+        ? 'DWD-Messungen im Umkreis von 30 km. Bei ähnlicher Höhenlage wird die nähere Station bevorzugt.'
+        : 'Für nicht kommerzielle Nutzung ohne Anmeldung.';
+      id('weather-key-hint').textContent = hint + (hasWeatherKey ? ' Dein OpenWeatherMap-Key bleibt gespeichert.' : '');
+    }
+    id('weather-remove').hidden = !needsKey || !hasWeatherKey;
+  }
+
+  function stationInfo(station) {
+    if (!station) return '';
+    return [station.name, (station.distance / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' km entfernt',
+      Number.isFinite(station.height) ? Math.round(station.height) + ' m ü. NHN' : ''].filter(Boolean).join(' · ');
+  }
+
+  function temperatureText(value) {
+    return value.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' °C';
+  }
+
+  async function compareWeather(settings) {
+    const entries = await Promise.all(Object.entries(providers).map(async ([provider, name]) => {
+      const row = element('div', null, 'weather-reading');
+      row.append(element('strong', name));
+      if (provider === 'openweather' && !hasWeatherKey && !settings.api_key) {
+        row.append(element('small', 'Kein API-Key hinterlegt', 'hint'));
+        return row;
+      }
+      try {
+        const request = { provider, location: settings.location };
+        if (provider === 'openweather') request.api_key = settings.api_key;
+        const data = await api.testWeather(request);
+        row.append(element('strong', temperatureText(data.temperature), 'weather-value'));
+        row.append(element('small', ['Stand ' + data.localTime, stationInfo(data.station)].filter(Boolean).join(' · '), 'hint'));
+        const select = action('Auswählen', () => {
+          weather.elements.provider.value = provider;
+          syncWeatherProvider();
+          weather.dataset.dirty = '1';
+          weatherResult.textContent = name + ' ausgewählt. Zum Übernehmen bitte speichern.';
+          comparison.hidden = true;
+        });
+        row.append(select);
+      } catch (err) {
+        row.append(element('small', err.message, 'hint'));
+      }
+      return row;
+    }));
+    comparison.replaceChildren(...entries);
+    comparison.hidden = false;
+    weatherResult.textContent = settings.location.label + ' · Vergleich mit einer Nachkommastelle';
+  }
+
+  function showWeather(configured, enabled, provider, location, digits) {
+    comparison.hidden = true;
+    weather.elements.digits.value = digits === 0 ? '0' : '1';
+    selectLocation(location);
     hasWeatherKey = configured;
     weather.elements.provider.value = provider;
     weather.elements.enabled.checked = enabled || (provider === 'openweather' && !configured);
@@ -163,25 +261,39 @@
 
   async function changeWeather(action) {
     if (weather.dataset.busy) return;
+    if (action !== 'remove' && weatherQuery.value.trim()) {
+      if (id('weather-matches').hidden) await searchWeather();
+      else {
+        weatherResult.textContent = 'Bitte zuerst einen Treffer auswählen oder das Suchfeld leeren.';
+        weatherPlaces.focus();
+      }
+      return;
+    }
     if (action === 'remove' && !confirm('OpenWeatherMap-Key entfernen? Eine aktive OpenWeatherMap-Anzeige wird ausgeschaltet.')) return;
     weather.dataset.busy = '1';
     for (const control of weather.elements) control.disabled = true;
-    weatherResult.textContent = action === 'test' ? 'Verbindung wird geprüft …' : '';
+    comparison.hidden = true;
+    weatherResult.textContent = action === 'compare' ? 'Wetterdienste werden verglichen …' : action === 'test' ? 'Verbindung wird geprüft …' : '';
     weatherResult.classList.remove('error');
     try {
       const provider = weather.elements.provider.value;
-      const settings = { provider, enabled: weather.elements.enabled.checked };
+      const settings = { provider, digits: Number(weather.elements.digits.value), location: weatherLocation, enabled: weather.elements.enabled.checked };
       if (provider === 'openweather') settings.api_key = weatherKey.value.trim();
+      if (action === 'compare') {
+        await compareWeather(settings);
+        return;
+      }
       if (action === 'test') {
         const data = await api.testWeather(settings);
-        weatherResult.textContent = 'Verbindung erfolgreich · Oberursel (TS) · ' +
-          data.temperature.toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' °C' +
+        weatherResult.textContent = 'Verbindung erfolgreich · ' + weatherLocation.label + ' · ' +
+          temperatureText(data.temperature) + ' · Stand ' + data.localTime +
+          (data.station ? ' · ' + stationInfo(data.station) : '') +
           (weather.dataset.dirty ? ' · Zum Übernehmen bitte speichern.' : '');
         return;
       }
       const result = action === 'remove' ? await api.removeWeather()
         : await api.saveWeather(settings);
-      showWeather(result.configured, result.enabled, result.provider);
+      showWeather(result.configured, result.enabled, result.provider, result.location || weatherLocation, result.digits);
       weatherResult.textContent = action !== 'remove' ? 'Wetter-Einstellungen gespeichert.' : 'API-Key entfernt.';
     } catch (err) {
       weatherResult.textContent = err.message;
@@ -197,7 +309,7 @@
     try {
       const values = await api.getFeatures();
       if (panel === 'profile' && !weather.dataset.dirty && !weather.dataset.busy) {
-        showWeather(values.weather_configured, values.show_weather, values.weather_provider);
+        showWeather(values.weather_configured, values.show_weather, values.weather_provider, values.weather_location, values.weather_digits);
       }
       const container = document.querySelector('.tab[data-tab="' + panel + '"]');
       for (const form of container.querySelectorAll('.feature-form')) {
@@ -342,12 +454,26 @@
     notify = context.toast;
     reloadLinks = context.reloadLinks;
     const { onTabShown } = context;
+    id('weather-search').addEventListener('click', searchWeather);
+    weatherQuery.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); searchWeather(); }
+    });
+    weatherQuery.addEventListener('input', () => { id('weather-matches').hidden = true; });
+    weatherPlaces.addEventListener('change', () => {
+      const location = locations[weatherPlaces.value];
+      if (!location) return;
+      selectLocation(location);
+      weatherResult.textContent = 'Ort ausgewählt. Zum Übernehmen bitte speichern.';
+      weatherQuery.focus();
+    });
     weather.elements.provider.addEventListener('change', syncWeatherProvider);
     weather.addEventListener('input', () => {
+      comparison.hidden = true;
       weather.dataset.dirty = '1';
       weatherResult.textContent = '';
     });
     weather.addEventListener('submit', event => { event.preventDefault(); changeWeather('save'); });
+    id('weather-compare').addEventListener('click', () => changeWeather('compare'));
     id('weather-test').addEventListener('click', () => changeWeather('test'));
     id('weather-remove').addEventListener('click', () => changeWeather('remove'));
     for (const [value, label] of Object.entries(window.OpenWebSeasons.labels)) {
