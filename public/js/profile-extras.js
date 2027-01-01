@@ -52,6 +52,7 @@
   function configure(settings, sanitize) {
     options = settings || {};
     showFacts(options);
+    window.ProfileWeather.configure(options.show_weather);
     clearInterval(factsTimer);
     factsTimer = null;
     if (Number.isInteger(options.age) || Number.isInteger(options.birthday_days)) {

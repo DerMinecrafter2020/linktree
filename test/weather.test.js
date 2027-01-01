@@ -1,0 +1,94 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const features = require('../lib/site-features');
+
+const db = require('../lib/db');
+const crypto = require('../lib/crypto');
+const weather = require('../lib/weather');
+const secret = 'test'.repeat(8);
+process.env.NAVIDROME_ENCRYPTION_KEY = require('node:crypto').randomBytes(32).toString('hex');
+
+test('Key wird verschlüsselt, beim Ändern erhalten und nie als Profiloption ausgegeben', async t => {
+  let stored;
+  let enabled = false;
+  t.mock.method(db, 'query', async (sql, args) => {
+    if (sql.startsWith('UPDATE')) {
+      const [remove, value, show] = args;
+      if (!stored && !value && !remove) return { rows: [] };
+      stored = remove ? null : value || stored;
+      enabled = show;
+      return { rows: [{ configured: Boolean(stored) }] };
+    }
+    return { rows: [{ options: { show_weather: enabled }, weather_configured: Boolean(stored) }] };
+  });
+  assert.equal(features.validatePatch({ api_key: secret }), null);
+  assert.equal(features.validatePatch({ show_weather: true }), null);
+  await assert.rejects(weather.saveSettings({ enabled: true }), /hinterlegen/);
+  await assert.rejects(weather.saveSettings({ enabled: true, api_key: 'x' }), /gültigen/);
+  assert.deepEqual(await weather.saveSettings({ enabled: true, api_key: secret }), { configured: true, enabled: true });
+  assert.ok(crypto.isEncrypted(stored));
+  assert.equal(crypto.decrypt(stored), secret);
+  const admin = await features.getOptions();
+  assert.equal(admin.weather_configured, true);
+  assert.ok(!JSON.stringify(admin).includes(secret));
+  const pub = features.publicOptions(admin);
+  assert.equal(pub.show_weather, true);
+  assert.ok(!('weather_configured' in pub));
+  const original = stored;
+  await weather.saveSettings({ enabled: false, api_key: '' });
+  assert.equal(stored, original);
+  assert.equal((await features.getOptions()).show_weather, false);
+  await weather.saveSettings(null, true);
+  assert.equal(stored, null);
+});
+
+test('Verbindungstest gibt weder Schlüssel noch Fehlertext des Anbieters weiter', async t => {
+  const request = t.mock.method(global, 'fetch', async () => ({ status: 401, ok: false }));
+  await assert.rejects(weather.testConnection(secret), /ungültig oder noch nicht aktiviert/);
+  request.mock.mockImplementation(async url => { throw new Error(String(url)); });
+  await assert.rejects(weather.testConnection(secret), err => !err.message.includes(secret) && /nicht erreichbar/.test(err.message));
+});
+
+test('Oberursel teilt Abrufe, aktualisiert nach 30 Minuten und begrenzt das Datenalter', async t => {
+  const { getWeather } = require('../lib/weather');
+  let now = Date.UTC(2027, 0, 1, 10);
+  const minute = 60000;
+  t.mock.method(Date, 'now', () => now);
+  const current = { dt: now / 1000, main: { temp: 0 }, weather: [{ id: 601, icon: '13d' }] };
+  t.mock.method(db, 'query', async () => ({ rows: [{ weather_key_encrypted: crypto.encrypt(secret) }] }));
+  let online = true;
+  const fetch = t.mock.method(global, 'fetch', async (url, opts) => {
+    assert.equal(new URL(url).hostname, 'api.openweathermap.org');
+    assert.equal(url.searchParams.get('lat'), '50.20731');
+    assert.equal(url.searchParams.get('lon'), '8.57747');
+    assert.equal(url.searchParams.get('units'), 'metric');
+    assert.equal(url.searchParams.get('appid'), secret);
+    assert.equal(opts.redirect, 'error');
+    return { ok: online, json: async () => current };
+  });
+  const [first, second] = await Promise.all([getWeather(), getWeather()]);
+  assert.deepEqual(first, { time: now, temperature: 0, condition: 'snow', day: true, refreshMs: 30 * minute });
+  assert.deepEqual(second, first);
+  now += 29 * minute;
+  assert.equal((await getWeather()).refreshMs, minute);
+  assert.equal(fetch.mock.callCount(), 1);
+  now += minute;
+  online = false;
+  assert.equal((await getWeather()).refreshMs, 5 * minute);
+  assert.equal(fetch.mock.callCount(), 2);
+  now += 90 * minute;
+  assert.equal(await getWeather(), null);
+  online = true;
+  now += 5 * minute;
+  current.dt = now / 1000;
+  current.weather[0].id = 999;
+  assert.equal(await getWeather(), null);
+  now += 5 * minute;
+  current.weather[0].id = 800;
+  current.weather[0].icon = '01n';
+  const clear = await getWeather();
+  assert.equal(clear.condition, 'clear');
+  assert.equal(clear.day, false);
+});

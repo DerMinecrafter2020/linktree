@@ -4,7 +4,7 @@
 // Der Cache-Name enthaelt die App-Version. Bei jedem Update
 // wird der alte Cache automatisch geloescht.
 
-const CACHE_NAME = 'openweb-cache-v4.6.0';
+const CACHE_NAME = 'openweb-cache-v4.7.0';
 const PRECACHE = [
   '/',
   '/styles.css',
@@ -15,6 +15,7 @@ const PRECACHE = [
   '/css/seasons.css',
   '/js/profile-badges.js',
   '/js/seasons.js',
+  '/js/weather.js',
   '/js/profile-extras.js',
   '/js/app.js',
   '/js/api-client.js',

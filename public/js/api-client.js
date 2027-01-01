@@ -51,6 +51,7 @@
   window.api = {
     // Öffentlich
     getProfile: () => get('/profile'),
+    getWeather: () => get('/profile/weather'),
     recentSongs: () => get('/music/recent'),
     requestSong: (body) => post('/music/requests', body),
     getLegalContent: () => get('/legal-content'),
@@ -103,6 +104,9 @@
     saveAdminSettings: (settings) => post('/admin/settings', settings),
     testDiscordWebhook: () => post('/admin/settings/discord/test'),
 
+    saveWeather: data => put('/admin/settings/weather', data),
+    removeWeather: () => del('/admin/settings/weather', {}),
+    testWeather: api_key => post('/admin/settings/weather/test', { api_key }),
     getElementSettings: () => get('/admin/settings/element'),
     saveElementSettings: (settings) => post('/admin/settings/element', settings),
     testElementConnection: () => post('/admin/settings/element/test', {}),

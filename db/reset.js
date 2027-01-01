@@ -36,7 +36,7 @@ async function reset() {
   await db.query('DELETE FROM element_delivery');
   await db.query('DELETE FROM element_settings');
   await db.query('DELETE FROM s3_backup_settings');
-  await db.query("UPDATE site_features SET options = '{}', wallpaper = NULL, wallpaper_version = NULL");
+  await db.query("UPDATE site_features SET options = '{}', weather_key_encrypted = NULL, wallpaper = NULL, wallpaper_version = NULL");
   await db.query('DELETE FROM profile WHERE id = 1');
   await db.query('DELETE FROM admin_settings WHERE id = 1');
   await db.query('DELETE FROM navidrome_settings WHERE id = 1');

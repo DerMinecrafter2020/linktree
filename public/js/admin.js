@@ -1445,6 +1445,7 @@
       '/admin/settings/2fa/totp/setup': 'Authenticator einrichten',
       '/admin/settings/2fa/totp/disable': 'Authenticator deaktivieren',
       '/admin/settings/2fa/webauthn/register-options': 'Neuen Passkey registrieren',
+      '/admin/settings/weather': method === 'DELETE' ? 'OpenWeatherMap-API-Key entfernen' : 'Wetter-Einstellungen speichern',
       '/admin/settings/botguard': 'Bot-Schutz ändern',
       '/admin/settings/botguard/sync': 'Sperrliste abgleichen',
       '/admin/alert-settings': 'Sicherheitsmeldungen ändern',

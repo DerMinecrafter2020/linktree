@@ -134,9 +134,57 @@
     finally { save.disabled = false; id('privacy-stop').disabled = false; }
   }
 
+  const weather = id('weather-options');
+  const weatherKey = weather.elements.api_key;
+  const weatherResult = id('weather-result');
+  function showWeather(configured, enabled) {
+    weather.elements.enabled.checked = !configured || enabled;
+    weatherKey.value = '';
+    weatherKey.required = !configured;
+    weatherKey.placeholder = configured ? 'Leer lassen für bisherigen Key' : 'API-Key eingeben';
+    id('weather-key-hint').textContent = configured
+      ? 'API-Key verschlüsselt gespeichert. Zum Ersetzen einen neuen Key eingeben.'
+      : 'Noch kein API-Key hinterlegt. Ohne Key bleibt die Anzeige ausgeblendet.';
+    id('weather-remove').hidden = !configured;
+    for (const control of weather.elements) control.disabled = false;
+    delete weather.dataset.dirty;
+  }
+
+  async function changeWeather(action) {
+    if (weather.dataset.busy) return;
+    if (action === 'remove' && !confirm('API-Key entfernen und Wetteranzeige ausschalten?')) return;
+    weather.dataset.busy = '1';
+    for (const control of weather.elements) control.disabled = true;
+    weatherResult.textContent = action === 'test' ? 'Verbindung wird geprüft …' : '';
+    weatherResult.classList.remove('error');
+    try {
+      const api_key = weatherKey.value.trim();
+      if (action === 'test') {
+        const data = await api.testWeather(api_key);
+        weatherResult.textContent = 'Verbindung erfolgreich · Oberursel (TS) · ' +
+          data.temperature.toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' °C' +
+          (api_key ? ' · Zum Übernehmen bitte speichern.' : '');
+        return;
+      }
+      const result = action === 'remove' ? await api.removeWeather()
+        : await api.saveWeather({ enabled: weather.elements.enabled.checked, api_key });
+      showWeather(result.configured, result.enabled);
+      weatherResult.textContent = result.configured ? 'Wetter-Einstellungen gespeichert.' : 'API-Key entfernt.';
+    } catch (err) {
+      weatherResult.textContent = err.message;
+      weatherResult.classList.add('error');
+    } finally {
+      delete weather.dataset.busy;
+      for (const control of weather.elements) control.disabled = false;
+    }
+  }
+
   async function loadOptions(panel) {
     try {
       const values = await api.getFeatures();
+      if (panel === 'profile' && !weather.dataset.dirty && !weather.dataset.busy) {
+        showWeather(values.weather_configured, values.show_weather);
+      }
       const container = document.querySelector('.tab[data-tab="' + panel + '"]');
       for (const form of container.querySelectorAll('.feature-form')) {
         if (form.dataset.dirty) continue;
@@ -280,6 +328,13 @@
     notify = context.toast;
     reloadLinks = context.reloadLinks;
     const { onTabShown } = context;
+    weather.addEventListener('input', () => {
+      weather.dataset.dirty = '1';
+      weatherResult.textContent = '';
+    });
+    weather.addEventListener('submit', event => { event.preventDefault(); changeWeather('save'); });
+    id('weather-test').addEventListener('click', () => changeWeather('test'));
+    id('weather-remove').addEventListener('click', () => changeWeather('remove'));
     for (const [value, label] of Object.entries(window.OpenWebSeasons.labels)) {
       appearance.elements.season.add(new Option(label, value));
     }

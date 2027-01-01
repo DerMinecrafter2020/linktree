@@ -56,6 +56,30 @@ const confirmAction = require('../lib/admin-confirmation').confirmAction(sensiti
 router.use(requireAdminSession);
 router.use(require('./features'));
 
+const weather = require('../lib/weather');
+function weatherAction(action) {
+  return async (req, res, next) => {
+    try {
+      const data = await action(req);
+      res.json({ ok: true, data });
+    } catch (err) {
+      if (err instanceof weather.WeatherError) return res.status(400).json({ ok: false, error: err.message });
+      next(err);
+    }
+  };
+}
+router.put('/settings/weather', confirmAction, weatherAction(async req => {
+  const data = await weather.saveSettings(req.body);
+  await audit.log(req, 'weather_update', 'profile', 1, { enabled: data.enabled });
+  return data;
+}));
+router.delete('/settings/weather', confirmAction, weatherAction(async req => {
+  const data = await weather.saveSettings(null, true);
+  await audit.log(req, 'weather_remove', 'profile', 1);
+  return data;
+}));
+router.post('/settings/weather/test', weatherAction(req => weather.testConnection(req.body?.api_key)));
+
 router.param('id', (req, res, next, id) => {
   if (!/^\d+$/.test(id) && !/^[0-9a-fA-F-]{36}$/.test(id)) {
     return res.status(400).json({ ok: false, error: 'Ungültige ID' });

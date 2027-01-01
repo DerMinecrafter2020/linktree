@@ -10,6 +10,10 @@ Neu in 4.3 ist der optionale Post-Quantum-Schutz für S3-Backups. Wenn du bereit
 
 Unter **Admin → Profil → Status und Layout** kannst du saisonale Effekte mit Vorschau und drei Intensitätsstufen wählen. Die Automatik wechselt nach Berliner Zeit zwischen Schnee, Blüten, Glühwürmchen und Herbstlaub. Vorrang haben Feuerwerk (31. Dezember bis 2. Januar), Karneval (Weiberfastnacht bis zum Dienstag vor Aschermittwoch), Ostern (Karfreitag bis Ostermontag), Halloween (25. bis 31. Oktober) und Weihnachten (1. bis 26. Dezember). Bei reduzierter Bewegung oder erzwungenen Systemfarben bleiben die Effekte ausgeblendet.
 
+**Wetter für Oberursel (TS)** lässt sich unter **Admin → Profil → Wetter · OpenWeatherMap** einrichten. Trage deinen [OpenWeatherMap-API-Key](https://home.openweathermap.org/api_keys) ein, prüfe die Verbindung und speichere mit Passkey oder Passwort. Der Key muss für die [Current Weather API](https://openweathermap.org/api/current) freigeschaltet sein. Ein leeres Feld behält den gespeicherten Schlüssel. Über „API-Key entfernen“ löschst du ihn und deaktivierst die Anzeige.
+
+Der Server ruft bei Bedarf alle 30 Minuten Temperatur und Wetterlage für die Stadtmitte ab. Die Adresse im Profil und der Besucherstandort haben darauf keinen Einfluss. Ohne hinterlegten Schlüssel bleibt die Anzeige ausgeblendet. Wetterdaten und Logo stammen von [OpenWeather](https://openweathermap.org/).
+
 Unter **Admin → Profil → Profilangaben und Geburtstag** kannst du Pronomen, Ort, Beziehungsstatus und Beruf mit Symbolen ergänzen. Alter und Countdown sind getrennt schaltbar. Wer beide Angaben sieht, kann das Geburtsdatum ableiten. Die Berechnung folgt der Berliner Zeit. Geburtstage am 29. Februar zählen in normalen Jahren am 28. Februar.
 
 Die Admin-Anmeldung gilt höchstens 24 Stunden ab Login, auch bei laufender Nutzung. Für Sicherheitsänderungen bestätigst du jede Aktion mit deinem aktuellen Passwort oder einem registrierten Passkey mit PIN oder Biometrie.

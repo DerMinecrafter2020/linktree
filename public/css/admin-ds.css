@@ -606,6 +606,7 @@ button.sb-menu-item:hover { background: var(--ds-hover); }
 .btn-group .btn:last-child { border-radius: 0 var(--ds-radius) var(--ds-radius) 0; }
 .btn-group .btn.primary { position: relative; z-index: 1; background: var(--ds-hover); border-color: var(--ds-border); color: var(--ds-text-strong); }
 .form-actions { gap: 0.5rem; }
+#weather-options .form-actions .btn { flex: 1 0 auto; justify-content: center; }
 .toolbar { gap: 0.6rem; margin-bottom: 1rem; }
 
 .icon-btn {

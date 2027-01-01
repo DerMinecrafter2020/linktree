@@ -236,6 +236,15 @@ router.get('/profile', requirePublicProfile, async (req, res, next) => {
   }
 });
 
+router.get('/profile/weather', requirePublicProfile, async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    const { show_weather } = await features.getOptions();
+    const data = show_weather ? await require('../lib/weather').getWeather() : null;
+    res.json({ ok: true, data });
+  } catch (err) { next(err); }
+});
+
 // Nur das aktive WebP ausliefern, keine Bilddaten in den regulaeren Profilantworten.
 router.get('/profile/wallpaper', requirePublicProfile, async (req, res, next) => {
   try {
