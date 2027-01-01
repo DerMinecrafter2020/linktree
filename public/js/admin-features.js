@@ -88,6 +88,16 @@
 
   function refreshFields() {
     previewFacts();
+    const mode = appearance.elements.season.value;
+    const scene = window.OpenWebSeasons.resolve(mode);
+    const preview = id('season-preview');
+    preview.hidden = scene === 'off';
+    appearance.elements.season_intensity.disabled = preview.hidden;
+    id('season-label').textContent = (mode === 'auto' ? 'Heute · ' : '') + window.OpenWebSeasons.labels[scene];
+    id('season-hint').textContent = window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches
+      ? 'Deine Systemeinstellungen blenden die Animationen aus.'
+      : 'Die Automatik berücksichtigt Jahreszeiten und Feiertage nach Berliner Zeit.';
+    window.OpenWebSeasons.render(preview, scene, appearance.elements.season_intensity.value);
     id('theme-times').hidden = !appearance.elements.auto_theme.checked;
     live.elements.discord_recent.disabled = !live.elements.discord_live.checked;
     const values = wallpaper.elements;
@@ -270,6 +280,9 @@
     notify = context.toast;
     reloadLinks = context.reloadLinks;
     const { onTabShown } = context;
+    for (const [value, label] of Object.entries(window.OpenWebSeasons.labels)) {
+      appearance.elements.season.add(new Option(label, value));
+    }
     facts.elements.birth_date.max = window.ProfileBadges.today();
     const names = { pin: 'Standort', calendar: 'Kalender', heart: 'Herz', work: 'Koffer',
       cake: 'Torte', star: 'Stern', music: 'Musik', none: 'Ohne Symbol' };

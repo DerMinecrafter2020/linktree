@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="/css/admin.css" />
   <link rel="stylesheet" href="/css/themes.css" />
   <link rel="stylesheet" href="/css/profile-badges.css" />
+  <link rel="stylesheet" href="/css/seasons.css" />
   <link rel="stylesheet" href="/css/admin-ds.css" />
   <script src="/js/theme-init.js" data-scope="admin"></script>
 </head>
@@ -328,11 +329,16 @@
             <label class="row"><input name="status_music" type="checkbox" /><span>Während der Wiedergabe automatisch „Höre Musik“ anzeigen</span></label>
             <label class="row"><input name="bento" type="checkbox" /><span>Bento-Layout für Links und Projekte</span></label>
             <small class="hint">Bilder für die einzelnen Kacheln kannst du beim Bearbeiten eines Links hochladen.</small>
-            <label><span>Saisonale Effekte</span><select name="season">
-              <option value="off">Aus</option><option value="auto">Automatisch nach Jahreszeit</option>
-              <option value="winter">Winter · Schnee</option><option value="spring">Frühling · Blüten</option>
-              <option value="summer">Sommer · Glühwürmchen</option><option value="autumn">Herbst · Blätter</option>
-            </select></label>
+            <div class="feature-grid">
+              <label><span>Saisonale Effekte</span><select name="season"></select></label>
+              <label><span>Intensität</span><select name="season_intensity">
+                <option value="low">Dezent</option><option value="normal">Normal</option><option value="high">Lebhaft</option>
+              </select></label>
+            </div>
+            <div class="season-preview" id="season-preview" hidden>
+              <span id="season-label"></span>
+            </div>
+            <small class="hint" id="season-hint">Die Automatik berücksichtigt Jahreszeiten und Feiertage nach Berliner Zeit.</small>
             <label class="row"><input name="auto_theme" type="checkbox" /><span>Design nach Tageszeit wechseln</span></label>
             <div class="feature-grid" id="theme-times">
               <label><span>Tagdesign</span><select name="day_theme"></select></label>
@@ -1727,6 +1733,7 @@
   <script src="/js/navidrome.js"></script>
   <script src="/js/admin-ui.js"></script>
   <script src="/js/profile-badges.js"></script>
+  <script src="/js/seasons.js"></script>
   <script src="/js/admin-features.js"></script>
   <script src="/js/admin.js"></script>
   <script src="/js/sw-register.js"></script>

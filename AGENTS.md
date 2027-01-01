@@ -213,6 +213,11 @@ schon aktuell (früher lud die Startseite nach jedem Update sichtbar ein zweites
 abgelegt. Wird während einer Sitzung (> 15 s nach dem Laden) eine neue Version aktiv, feuert `openweb:sw-updated`;
 der Admin zeigt dann `#update-notice` mit „Neu laden“ (`bindUpdateNotice`), die Startseite ignoriert es.
 
+**Saisonale Effekte** verwenden public/js/seasons.js für Auswahl, Kalender und gemeinsame
+Darstellung in Admin-Vorschau und Profil. Die API prüft season und season_intensity in
+lib/site-features.js. Automatik nach Berliner Zeit, Karneval und Ostern relativ zum
+Ostersonntag. Bewegung nur per CSS, bei reduzierter Bewegung oder erzwungenen Farben aus.
+
 **Profilangaben** werden in site_features.options gespeichert. public/js/profile-badges.js teilt
 Kalenderlogik und Symbolauswahl zwischen Server, Profil und Admin-Vorschau. Nur berechnetes Alter
 und Resttage freigeben, nie birth_date. Berliner Kalendertag, am 29. Februar in normalen Jahren

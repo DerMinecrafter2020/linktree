@@ -1955,34 +1955,3 @@ body.botguard-page { align-items: center; }
 @media (max-width: 359px) {
   :root .home.bento .link-group { grid-template-columns: minmax(0, 1fr); }
 }
-
-/* Saisonfarben und langsame Bewegung ohne Eingriffe in die Bedienung. */
-#season-layer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; color: var(--md-tertiary); }
-#season-layer i {
-  position: absolute;
-  top: -20px;
-  width: 7px;
-  height: 11px;
-  background: currentColor;
-  border-radius: 90% 0 90% 0;
-  opacity: 0.45;
-  animation: season-drift 20s linear infinite;
-}
-#season-layer[data-season="winter"] { color: var(--ow-season-snow, var(--md-on-surface)); }
-#season-layer[data-season="winter"] i { width: 5px; height: 5px; border-radius: 50%; }
-#season-layer[data-season="spring"] i { border-radius: 80% 30% 65% 60%; }
-#season-layer[data-season="summer"] i {
-  background: var(--md-primary);
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  box-shadow: 0 0 12px 3px var(--md-primary);
-  animation-direction: reverse;
-}
-#season-layer[data-season="autumn"] { color: var(--md-error); }
-@keyframes season-drift {
-  0% { transform: translate(0, 0) rotate(0deg); }
-  50% { transform: translate(28px, 52vh) rotate(140deg); }
-  100% { transform: translate(-12px, 106vh) rotate(315deg); }
-}
-@media (prefers-reduced-motion: reduce), (forced-colors: active) { #season-layer { display: none; } }

@@ -21,28 +21,13 @@
   let historyVersion = 0;
   let coverImage = null;
 
-  function season(value) {
-    if (value === 'auto') {
-      value = ['winter', 'spring', 'summer', 'autumn'][Math.floor(((new Date().getMonth() + 1) % 12) / 3)];
+  let seasonTimer;
+  function refreshSeason() {
+    if (!document.hidden && options) {
+      window.OpenWebSeasons.render(home, window.OpenWebSeasons.resolve(options.season), options.season_intensity);
     }
-    const previous = byId('season-layer');
-    if (previous?.dataset.season === value) return;
-    previous?.remove();
-    if (!value || value === 'off') return;
-    const layer = document.createElement('div');
-    layer.id = 'season-layer';
-    layer.dataset.season = value;
-    layer.setAttribute('aria-hidden', 'true');
-    // Verteilte Startphasen ohne JavaScript-Animation oder laufenden Timer.
-    for (let i = 0; i < 21; i++) {
-      const mote = document.createElement('i');
-      mote.style.left = (i * 37 % 100) + '%';
-      mote.style.animationDelay = -(i * 7.3 % 17) + 's';
-      mote.style.animationDuration = (14 + i * 5 % 11) + 's';
-      layer.append(mote);
-    }
-    document.querySelector('.album-glow').after(layer);
   }
+  document.addEventListener('visibilitychange', refreshSeason);
 
   let factsTimer;
   let factsDay;
@@ -83,7 +68,9 @@
       bg.style.setProperty('--ow-custom-brightness', options.wallpaper_brightness + '%');
       bg.style.setProperty('--ow-custom-opacity', options.wallpaper_opacity / 100);
     }
-    season(options.season);
+    clearInterval(seasonTimer);
+    refreshSeason();
+    if (options.season === 'auto') seasonTimer = setInterval(refreshSeason, 60000);
     update(current, hidden);
     if (!recent.hidden) loadRecent();
   }
