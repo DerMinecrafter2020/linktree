@@ -106,7 +106,7 @@
 
     saveWeather: data => put('/admin/settings/weather', data),
     removeWeather: () => del('/admin/settings/weather', {}),
-    testWeather: api_key => post('/admin/settings/weather/test', { api_key }),
+    testWeather: data => post('/admin/settings/weather/test', data),
     getElementSettings: () => get('/admin/settings/element'),
     saveElementSettings: (settings) => post('/admin/settings/element', settings),
     testElementConnection: () => post('/admin/settings/element/test', {}),

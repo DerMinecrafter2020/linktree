@@ -442,7 +442,7 @@ body {
   color: var(--md-on-surface-variant);
   font-size: 11px;
 }
-.weather-credit a { display: inline-flex; gap: 4px; align-items: center; color: inherit; text-underline-offset: 2px; }
+.weather-credit a:not([hidden]) { display: inline-flex; gap: 4px; align-items: center; color: inherit; text-underline-offset: 2px; }
 .weather-credit img {
   vertical-align: middle;
   margin-left: 2px;

@@ -219,12 +219,13 @@ lib/site-features.js. Automatik nach Berliner Zeit, Karneval und Ostern relativ 
 Ostersonntag. Bewegung nur per CSS, bei reduzierter Bewegung oder erzwungenen Farben aus.
 
 **Profilwetter** für Oberursel (TS) wird über /api/profile/weather geladen. Die Karte
-„Wetter · OpenWeatherMap“ nutzt /api/admin/settings/weather (PUT/DELETE mit confirmAction,
-POST /test für gespeicherten oder eingegebenen Key). Der API-Key liegt ausschließlich
-verschlüsselt in site_features.weather_key_encrypted. GET /features gibt nur weather_configured
-und show_weather aus. Die vollständige Abruf-URL enthält den API-Key und darf nie geloggt werden.
-lib/weather.js teilt Abrufe der Current Weather API für 30 Minuten, bei Fehlern fünf Minuten bis
-zum nächsten Versuch und höchstens zwei Stunden alte Daten. Quellenangabe mit lokalem Logo nur bei sichtbarem Wetter in der Fußzeile anzeigen.
+„Wetter“ nutzt /api/admin/settings/weather (PUT/DELETE mit confirmAction, POST /test).
+weather_provider in site_features.options ist openweather (Standard für Altbestand) oder
+openmeteo (ohne Key). Anbieter und Aktivierung nur über die Wetterroute ändern.
+Den verschlüsselten Schlüssel in site_features.weather_key_encrypted nur für OpenWeatherMap
+auslesen, bei Anbieterwechsel behalten. Abruf-URLs nie loggen. lib/weather.js teilt Abrufe
+für 30 Minuten, bei Fehlern fünf Minuten bis zum nächsten Versuch und höchstens zwei Stunden
+alte Daten. Quellenhinweis in der Fußzeile anhand des Anbieters der gelieferten Daten wählen.
 
 **Profilangaben** werden in site_features.options gespeichert. public/js/profile-badges.js teilt
 Kalenderlogik und Symbolauswahl zwischen Server, Profil und Admin-Vorschau. Nur berechnetes Alter

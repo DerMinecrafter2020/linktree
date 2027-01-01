@@ -25,6 +25,9 @@
     root.hidden = !enabled || !latest;
     document.getElementById('weather-credit').hidden = root.hidden;
     if (root.hidden) return;
+    const meteo = latest.provider === 'openmeteo';
+    document.getElementById('weather-openweather').hidden = meteo;
+    document.getElementById('weather-openmeteo').hidden = !meteo;
     const { day, time, temperature, condition } = latest;
     const i18n = window.OpenWebI18n;
     const key = day && condition === 'clear' ? 'sunny' : condition;

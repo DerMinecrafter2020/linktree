@@ -148,7 +148,7 @@
 
     <footer class="footer">
       <span class="dot"></span>
-      <span>made with <span class="heart">♥</span> · <span class="year">__CURRENT_YEAR__</span> · <a href="/changelog.html" class="footer-link footer-version" title="Changelog – was ist neu?" data-i18n-attr="title:footer.changelog">v4.7.0</a></span>
+      <span>made with <span class="heart">♥</span> · <span class="year">__CURRENT_YEAR__</span> · <a href="/changelog.html" class="footer-link footer-version" title="Changelog – was ist neu?" data-i18n-attr="title:footer.changelog">v4.8.0</a></span>
       <div style="margin-top: 10px; font-size: 0.85em; display: flex; gap: 15px; justify-content: center;">
         <a href="/impressum.html" class="footer-link" data-i18n="footer.imprint">Impressum</a>
         <a href="/datenschutz.html" class="footer-link" data-i18n="footer.privacy">Datenschutz</a>
@@ -157,9 +157,13 @@
         <a href="https://datalix.de" class="footer-link" target="_blank" rel="noopener"><span data-i18n="footer.hosting">Gehostet bei</span> datalix.de</a>
       </div>
       <div class="weather-credit" id="weather-credit" hidden>
-        <a href="https://openweathermap.org/" target="_blank" rel="noopener noreferrer">Weather data provided by OpenWeather
+        <a id="weather-openweather" href="https://openweathermap.org/" target="_blank" rel="noopener noreferrer">Weather data provided by OpenWeather
           <img src="/icons/openweather.svg" width="53" height="20" alt="" />
         </a>
+        <span id="weather-openmeteo" hidden>
+          <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> ·
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>
+        </span>
       </div>
     </footer>
   </main>

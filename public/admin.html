@@ -323,13 +323,19 @@
         </div>
 
         <div class="card-block" id="weather-card">
-          <h3>Wetter · OpenWeatherMap</h3>
+          <h3>Wetter</h3>
           <form id="weather-options" class="form">
             <label class="row"><input type="checkbox" name="enabled" checked disabled />
               <span>Wetter für Oberursel (TS) über den Teilen-Buttons anzeigen</span>
             </label>
             <small class="hint">Aktualisierung alle 30 Minuten bei geöffnetem Profil. Der Wetterort ist unabhängig vom Textfeld „Ort“.</small>
-            <label><span>OpenWeatherMap-API-Key</span>
+            <label><span>Wetterdienst</span>
+              <select name="provider" disabled>
+                <option value="openweather">OpenWeatherMap · mit API-Key</option>
+                <option value="openmeteo">Open-Meteo · ohne API-Key</option>
+              </select>
+            </label>
+            <label id="weather-key-field"><span>OpenWeatherMap-API-Key</span>
               <input type="password" name="api_key" autocomplete="new-password" spellcheck="false" maxlength="128" disabled />
             </label>
             <small class="hint" id="weather-key-hint">Einstellungen werden geladen …</small>

@@ -10,9 +10,12 @@ Neu in 4.3 ist der optionale Post-Quantum-Schutz für S3-Backups. Wenn du bereit
 
 Unter **Admin → Profil → Status und Layout** kannst du saisonale Effekte mit Vorschau und drei Intensitätsstufen wählen. Die Automatik wechselt nach Berliner Zeit zwischen Schnee, Blüten, Glühwürmchen und Herbstlaub. Vorrang haben Feuerwerk (31. Dezember bis 2. Januar), Karneval (Weiberfastnacht bis zum Dienstag vor Aschermittwoch), Ostern (Karfreitag bis Ostermontag), Halloween (25. bis 31. Oktober) und Weihnachten (1. bis 26. Dezember). Bei reduzierter Bewegung oder erzwungenen Systemfarben bleiben die Effekte ausgeblendet.
 
-**Wetter für Oberursel (TS)** lässt sich unter **Admin → Profil → Wetter · OpenWeatherMap** einrichten. Trage deinen [OpenWeatherMap-API-Key](https://home.openweathermap.org/api_keys) ein, prüfe die Verbindung und speichere mit Passkey oder Passwort. Der Key muss für die [Current Weather API](https://openweathermap.org/api/current) freigeschaltet sein. Ein leeres Feld behält den gespeicherten Schlüssel. Über „API-Key entfernen“ löschst du ihn und deaktivierst die Anzeige.
+**Wetter für Oberursel (TS)** lässt sich unter **Admin → Profil → Wetter** einrichten. Wähle den Wetterdienst, prüfe die Verbindung und speichere mit Passkey oder Passwort.
 
-Der Server ruft bei Bedarf alle 30 Minuten Temperatur und Wetterlage für die Stadtmitte ab. Die Adresse im Profil und der Besucherstandort haben darauf keinen Einfluss. Ohne hinterlegten Schlüssel bleibt die Anzeige ausgeblendet. Wetterdaten und Logo stammen von [OpenWeather](https://openweathermap.org/).
+- **Open-Meteo** funktioniert ohne Anmeldung oder API-Key für [nicht kommerzielle Nutzung](https://open-meteo.com/en/pricing). Die [Wetterdaten](https://open-meteo.com/) stehen unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). OpenWeb stellt Wettercodes mit Symbolen und übersetzten Kurztexten dar.
+- **OpenWeatherMap** verwendet deinen [API-Key](https://home.openweathermap.org/api_keys) für die [Current Weather API](https://openweathermap.org/api/current). Ein leeres Feld behält den gespeicherten Schlüssel. Er bleibt beim Wechsel zu Open-Meteo verschlüsselt gespeichert und wird nur für OpenWeatherMap verwendet. Zum Löschen wähle OpenWeatherMap und „API-Key entfernen“.
+
+Bestehende Einstellungen bleiben beim Update erhalten. Der Server ruft bei Bedarf alle 30 Minuten Temperatur und Wetterlage für die Stadtmitte ab. Der Profiltext und der Besucherstandort haben darauf keinen Einfluss. In der Fußzeile steht die Quelle der angezeigten Wetterdaten.
 
 Unter **Admin → Profil → Profilangaben und Geburtstag** kannst du Pronomen, Ort, Beziehungsstatus und Beruf mit Symbolen ergänzen. Alter und Countdown sind getrennt schaltbar. Wer beide Angaben sieht, kann das Geburtsdatum ableiten. Die Berechnung folgt der Berliner Zeit. Geburtstage am 29. Februar zählen in normalen Jahren am 28. Februar.
 

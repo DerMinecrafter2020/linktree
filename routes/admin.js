@@ -70,7 +70,7 @@ function weatherAction(action) {
 }
 router.put('/settings/weather', confirmAction, weatherAction(async req => {
   const data = await weather.saveSettings(req.body);
-  await audit.log(req, 'weather_update', 'profile', 1, { enabled: data.enabled });
+  await audit.log(req, 'weather_update', 'profile', 1, { enabled: data.enabled, provider: data.provider });
   return data;
 }));
 router.delete('/settings/weather', confirmAction, weatherAction(async req => {
@@ -78,7 +78,7 @@ router.delete('/settings/weather', confirmAction, weatherAction(async req => {
   await audit.log(req, 'weather_remove', 'profile', 1);
   return data;
 }));
-router.post('/settings/weather/test', weatherAction(req => weather.testConnection(req.body?.api_key)));
+router.post('/settings/weather/test', weatherAction(req => weather.testConnection(req.body?.api_key, req.body?.provider)));
 
 router.param('id', (req, res, next, id) => {
   if (!/^\d+$/.test(id) && !/^[0-9a-fA-F-]{36}$/.test(id)) {
